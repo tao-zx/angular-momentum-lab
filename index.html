@@ -339,6 +339,7 @@ const S = {
   taskDone: [false,false,false,false],
   quizIdx: -1, quizAns: [],
   scores: {concept:0, op:0, data:0, err:0, reflect:0},
+  reportHTML: null,      // 已生成的评估报告 HTML（考核完成后回看用）
   ttsOn: false,
   engine: "local",       // local | ollama
   ollamaUrl: "", ollamaModel: "",
@@ -669,50 +670,149 @@ const Tasks = {
 /* ============================================================
    模块六：测验题库（误区诊断 + 掌握度评估）
    ============================================================ */
+/* ---- 综合考核题库（每次随机抽题，重做即新卷）----
+   tag 用于按错题现场生成变式追问：cond/imech/energy/fric/app */
+const FINAL_BANK = [
+  {q:"角动量守恒的条件是：",opts:["系统所受合外力为零","系统所受合外力矩为零","系统内部无摩擦","系统匀速转动"],a:1,exp:"对定轴转动，dL/dt = 合外力矩 M。M=0 时 L=Iω 保持恒定，与是否匀速、有无内摩擦无关。",tag:"cond"},
+  {q:"花样滑冰运动员收臂旋转加快，是因为：",opts:["质量变小了","转动惯量变小而角动量不变，故 ω 增大","人用力踩了冰面","角动量变大了"],a:1,exp:"I 减小、L 不变 → ω=L/I 增大。质量没有变，只是质量的分布更靠近转轴了。",tag:"imech"},
+  {q:"转动惯量 I 的大小取决于：",opts:["只与质量有关","质量与质量相对转轴的分布","只与转速有关","与所受外力有关"],a:1,exp:"I=Σmᵢrᵢ²，既看质量大小，更看质量分布离轴多远。同样质量，离轴越远 I 越大。",tag:"imech"},
+  {q:"收臂过程中 L 不变而 I 减小，动能 E=½Iω² 会：",opts:["减小","不变","增大","先减后增"],a:2,exp:"E=L²/2I，I 减小则 E 增大。增多的动能由肌肉做功提供，人体化学能被消耗。",tag:"energy"},
+  {q:"若宇航员在太空中抛出一只哑铃（沿切向），他和座椅的转动将：",opts:["加速","减速","保持不变，因为系统角动量守恒","停止"],a:2,exp:"抛出属于系统内部相互作用（哑铃带走一份角动量），人+椅+哑铃整体 L 仍守恒——只是重新分配了。",tag:"app"},
+  {q:"下列哪种情况系统的角动量严格守恒？",opts:["合外力矩为零","合外力为零","有摩擦但匀速转动","任何转动过程"],a:0,exp:"定轴转动看的是合外力矩，不是合外力。合外力可以不为零（如轴的支持力），但只要它对轴的力矩为零，L 就守恒。",tag:"cond"},
+  {q:"合外力矩为零的系统中，若转动惯量 I 增大，则角动量 L：",opts:["增大","减小","保持不变","先增后减"],a:2,exp:"守恒条件成立时 L 是常量，与 I 怎么变无关；变的只有 ω=L/I。",tag:"cond"},
+  {q:"对定轴转动，角动量定理写成 dL/dt 等于：",opts:["合外力","合外力矩","转动动能","摩擦力"],a:1,exp:"dL/dt = M合外。M=0 即守恒；M≠0 时 L 按力矩的角冲量改变。",tag:"cond"},
+  {q:"两个质量相同的哑铃，离转轴越远，系统的转动惯量 I：",opts:["越小","越大","不变","与距离无关"],a:1,exp:"I=Σmr² 随 r 的平方增长，离轴越远贡献越大。",tag:"imech"},
+  {q:"收臂时角速度 ω 变大的直接原因是：",opts:["L 变大了","I 变小而 L 不变","质量变小了","摩擦变小了"],a:1,exp:"L 守恒、I 减小，只能靠 ω=L/I 增大来补偿。质量并没变。",tag:"imech"},
+  {q:"由 I=Σmr² 可知，转动惯量与离轴距离 r 的关系是：",opts:["正比于 r","正比于 r²","反比于 r","无关"],a:1,exp:"每个质元贡献 mr²，所以离轴距离翻倍，I 的贡献变成 4 倍。",tag:"imech"},
+  {q:"展臂（r 增大）时，若 L 保持不变，角速度 ω 会：",opts:["变大","变小","不变","无法确定"],a:1,exp:"I 变大而 L 不变，ω=L/I 自然变小——这正是守恒的表现，不是异常。",tag:"imech"},
+  {q:"角动量守恒时，下列哪个量一般不守恒？",opts:["角动量 L","转动动能 E","总能量","转轴角动量"],a:1,exp:"L 守恒不等于动能守恒；收臂时 E=L²/2I 增大，多出的能量来自肌肉做功。",tag:"energy"},
+  {q:"无摩擦、匀速转动时，系统的转动动能：",opts:["持续增大","保持不变","持续减小","忽大忽小"],a:1,exp:"没有外力矩、I 也不变，L 与 I 都恒定，E=L²/2I 自然不变。",tag:"energy"},
+  {q:"收臂让转动动能增加，这部分能量来自：",opts:["引力势能","肌肉做功消耗的化学能","凭空产生","椅子的弹性势能"],a:1,exp:"克服离心趋势收臂要做功，化学能→转动动能。所以 L 守恒 ≠ E 守恒。",tag:"energy"},
+  {q:"打开摩擦力矩后 L 逐渐减小，这是因为：",opts:["守恒定律失效了","摩擦力矩是外力矩，产生角冲量","空气阻力抵消了质量","测量误差导致"],a:1,exp:"守恒条件是合外力矩为零。摩擦力矩 τ 使 dL/dt=−τ≠0，L 不再守恒。",tag:"fric"},
+  {q:"存在摩擦力矩 τ 时，角动量随时间的变化率 dL/dt 为：",opts:["0","−τ","+τ","E"],a:1,exp:"摩擦力矩做负功，按 dL/dt=−τ，L 随时间近似线性衰减，转速越来越慢。",tag:"fric"},
+  {q:"摩擦使转椅最终停下，此时系统的角动量：",opts:["仍然守恒","已衰减、不再守恒","反而变大","保持不变"],a:1,exp:"停止意味着 L 被外力矩耗尽。此时守恒条件被破坏，不能说角动量守恒。",tag:"fric"},
+  {q:"中子星自转速度极高，主要原因是：",opts:["质量变大","半径骤减使 I 极小","受到摩擦推动","外部力矩持续加速"],a:1,exp:"恒星坍缩半径骤减，I∝R² 缩小上万倍；L 近似守恒，ω=L/I 飙升到每秒几百转。",tag:"app"},
+  {q:"跳水运动员团身快速翻转，利用的原理是：",opts:["空气阻力助推","减小 I 使 ω 增大，L 近似守恒","外力矩持续作用","违反角动量守恒"],a:1,exp:"团身减小转动惯量，角速度大增；入水前展身增大 I 减速，便于控制姿态。",tag:"app"},
+  {q:"本实验中哪种操作会破坏角动量守恒？",opts:["缓慢收拢手臂","缓慢展开手臂","用脚蹬地再推一把","保持匀速转动"],a:2,exp:"蹬地是地面给系统的外力矩，L 被改变；单纯改变手臂姿态只在系统内部重新分配 L。",tag:"cond"},
+  {q:"两个哑铃质量不变，若只把 m 增大一倍，I=I身+2mr² 将：",opts:["恰好增大一倍","增大但小于一倍","不变","减小"],a:1,exp:"因为 I身=2.5 是常量不随 m 变，所以整体 I 增加但达不到两倍。",tag:"imech"},
+];
+const TAG_NAME={cond:"守恒条件",imech:"转动惯量与收臂加速",energy:"动能与能量来源",fric:"摩擦与外力矩",app:"守恒的生活应用"};
+const shuffleArr=a=>{const b=a.slice();for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const t=b[i];b[i]=b[j];b[j]=t;}return b;};
+function scrambleOpts(q){
+  const order=shuffleArr(q.opts.map((_,k)=>k));
+  return {q:q.q, opts:order.map(k=>q.opts[k]), a:order.indexOf(q.a), exp:q.exp, tag:q.tag};
+}
+/* 按知识点现场组合生成变式题（离线引擎也能出题）*/
+const REMEDIAL={
+  cond:[
+    {q:"在{scene}中，若系统所受合外力矩为零，其角动量 L 将：",opts:["增大","减小","保持不变","无法判断"],a:2,exp:"合外力矩为零是守恒的唯一条件，L 恒定，与系统内部如何运动无关。"},
+    {q:"关于角动量守恒条件，下列说法正确的是：",opts:["只要合外力为零就守恒","只要合外力矩为零就守恒","必须完全静止才守恒","有摩擦也能守恒"],a:1,exp:"定轴转动看合外力矩 M；M=0 时 dL/dt=0，L 守恒。"},
+  ],
+  imech:[
+    {q:"把哑铃从 r={r1} 收到 r={r2}（m 与 L 都不变），角速度 ω 会：",opts:["增大","减小","不变","先减后增"],a:0,exp:"I 从 {I1} 降到 {I2}，L 不变，ω=L/I 随之增大——这就是收臂加速。"},
+    {q:"转动惯量 I=I身+2mr²，若把哑铃离轴距离拉大，I 与 ω（L 不变）分别：",opts:["I 增大、ω 增大","I 增大、ω 减小","I 减小、ω 增大","I 不变、ω 不变"],a:1,exp:"r 增大使 I 增大，L 不变则 ω=L/I 减小，转速变慢。"},
+  ],
+  energy:[
+    {q:"收臂使 I 从 {I1} 减到 {I2}（L 不变），转动动能 E=L²/2I 将：",opts:["增大","减小","不变","变为零"],a:0,exp:"I 减小则 E 增大，多出的动能由肌肉做功提供。"},
+    {q:"角动量守恒时收臂，动能增加的能量来源是：",opts:["地球引力势能","手臂肌肉做功消耗化学能","凭空产生","转轴的弹性势能"],a:1,exp:"L 守恒不等于动能守恒，能量来自人体化学能的转化。"},
+  ],
+  fric:[
+    {q:"摩擦力矩 τ≠0 时，角动量随时间：",opts:["保持不变","按 dL/dt=−τ 衰减","线性增大","周期性变化"],a:1,exp:"摩擦是外力矩，产生角冲量使 L 持续衰减，转速变慢。"},
+    {q:"实验中发现 L 在缓慢下降，最可能的原因是：",opts:["角动量守恒定律错了","开启了摩擦或蹬了地面","读数写反了","I 变大了"],a:1,exp:"L 下降说明合外力矩不为零——检查摩擦开关和是否又推了一把。"},
+  ],
+  app:[
+    {q:"花样滑冰运动员收臂加速，本质是：",opts:["质量减小","I 减小、L 不变、ω 增大","冰面给了持续外力矩","角动量变大"],a:1,exp:"与本实验转椅完全同理：改变的是质量分布，不是角动量。"},
+    {q:"猫从高处下落能翻身，靠的是：",opts:["空气阻力","改变身体各部分的 I 实现空中转体","尾巴产生外力矩","违反守恒定律"],a:1,exp:"通过弯腰、伸腿改变各部分 I，使身体不同部位转速不同，整体角动量仍守恒。"},
+  ],
+};
+
+/* 任务二 / 任务三 思考题小题库：各随机抽 1 道，选项乱序 */
+const ENERGY_QUIZ=[
+  {q:"手臂收拢后动能增大了，这些能量来自哪里？", opts:[
+    "凭空产生的，能量不守恒了","手臂肌肉做功，消耗了人体化学能","来自地球的引力势能","来自转椅的弹性势能"], a:1, tag:"energy",
+    exp:"收臂时人要克服离心趋势做功，肌肉消耗化学能转化为转动动能。所以角动量守恒 ≠ 动能守恒！"},
+  {q:"角动量守恒时收臂，转动动能 E=L²/2I 会怎样？", opts:[
+    "减小","保持不变","增大","先减小后增大"], a:2, tag:"energy",
+    exp:"I 减小、L 不变，E=L²/2I 随之增大。这不是违反能量守恒，多出的能量来自肌肉做功。"},
+  {q:"关于「角动量守恒 ≠ 动能守恒」，下列说法正确的是：", opts:[
+    "L 守恒则动能 E 一定守恒","收臂时 E 增大，由肌肉做功提供","E 增大说明能量守恒定律失效","动能 E 与角动量 L 无关"], a:1, tag:"energy",
+    exp:"守恒的是 L=Iω，不是 E=L²/2I；改变 I 时 E 会变，能量由人体化学能转化而来。"},
+  {q:"展臂过程中（L 不变、I 增大），转动动能 E 将：", opts:[
+    "增大","减小","不变","无法判断"], a:1, tag:"energy",
+    exp:"E=L²/2I，I 增大则 E 减小；这部分动能被手臂肌肉吸收（做负功）。"},
+];
+const FRIC_QUIZ=[
+  {q:"开启摩擦力矩后 L 逐渐减小，这是因为：", opts:[
+    "角动量守恒定律失效了","摩擦力矩是外力矩，对系统施加了角冲量","空气阻力抵消了质量","测量误差导致的"], a:1, tag:"fric",
+    exp:"守恒条件是「合外力矩为零」。摩擦力矩 τ 使 dL/dt=−τ≠0，角动量不再守恒——这正是守恒定律的适用条件。"},
+  {q:"存在摩擦力矩 τ 时，角动量的变化率 dL/dt 为：", opts:[
+    "0","−τ","+τ","E"], a:1, tag:"fric",
+    exp:"摩擦是外力矩，产生角冲量使 L 持续衰减，转速越来越慢。"},
+  {q:"摩擦让转椅最终停下，此时系统的角动量：", opts:[
+    "仍然守恒","被外力矩耗尽、不再守恒","反而变大","保持不变"], a:1, tag:"fric",
+    exp:"停止意味着 L 被摩擦力矩消耗殆尽；守恒条件被破坏，不能再谈角动量守恒。"},
+  {q:"要让角动量守恒，系统必须满足：", opts:[
+    "合外力为零","合外力矩为零","完全静止","不受任何力"], a:1, tag:"cond",
+    exp:"定轴转动看的是合外力矩 M，M=0 则 dL/dt=0。合外力可以不为零（如轴的支持力），只要它对轴的力矩为零即可。"},
+];
+
 const Quiz = {
   misconception(){
-    this._render([
-      {q:"手臂收拢后动能增大了，这些能量来自哪里？", opts:[
-        "凭空产生的，能量不守恒了","手臂肌肉做功，消耗了人体化学能","来自地球的引力势能","来自转椅的弹性势能"], a:1,
-        exp:"收臂时人要克服离心趋势做功，肌肉消耗化学能转化为转动动能。所以角动量守恒 ≠ 动能守恒！"}],
+    const q=scrambleOpts(ENERGY_QUIZ[Math.floor(Math.random()*ENERGY_QUIZ.length)]);
+    this._render([q],
       (ok)=>{ if(ok){ Tasks.pass(1); } S.taskIdx = S.taskDone[1]?2:S.taskIdx; }
     );
   },
   frictionQuiz(){
-    this._render([
-      {q:"开启摩擦力矩后 L 逐渐减小，这是因为：", opts:[
-        "角动量守恒定律失效了","摩擦力矩是外力矩，对系统施加了角冲量","空气阻力抵消了质量","测量误差导致的"], a:1,
-        exp:"守恒条件是「合外力矩为零」。摩擦力矩 τ 使 dL/dt=τ≠0，角动量不再守恒——这正是守恒定律的适用条件。"}],
+    const q=scrambleOpts(FRIC_QUIZ[Math.floor(Math.random()*FRIC_QUIZ.length)]);
+    this._render([q],
       (ok)=>{ if(ok){ Tasks.pass(2); } }
     );
   },
   final(){
-    const qs=[
-      {q:"角动量守恒的条件是：", opts:["系统所受合外力为零","系统所受合外力矩为零","系统内部无摩擦","系统匀速转动"], a:1,
-       exp:"对定轴转动，dL/dt = 合外力矩 M。M=0 时 L=Iω 保持恒定，与是否匀速、有无内摩擦无关。"},
-      {q:"花样滑冰运动员收臂旋转加快，是因为：", opts:["质量变小了","转动惯量变小而角动量不变，故 ω 增大","人用力踩了冰面","角动量变大了"], a:1,
-       exp:"I 减小、L 不变 → ω = L/I 增大。质量没有变，只是质量的分布更靠近转轴了。"},
-      {q:"转动惯量 I 的大小取决于：", opts:["只与质量有关","质量与质量相对转轴的分布","只与转速有关","与所受外力有关"], a:1,
-       exp:"I=Σmᵢrᵢ²，既看质量大小，更看质量分布离轴多远。同样质量，离轴越远 I 越大。"},
-      {q:"收臂过程中 L 不变而 I 减小，动能 E=½Iω² 会：", opts:["减小","不变","增大","先减后增"], a:2,
-       exp:"E=L²/2I，I 减小则 E 增大。增多的动能由肌肉做功提供，人体化学能被消耗。"},
-      {q:"若宇航员在太空中抛出一只哑铃（沿切向），他和座椅的转动将：", opts:["加速","减速","保持不变，因为系统角动量守恒","停止"], a:2,
-       exp:"抛出属于系统内部相互作用（哑铃带走一份角动量），人+椅+哑铃整体 L 仍守恒——只是重新分配了。"},
-    ];
-    this._render(qs, (nRight)=>{
+    // 每次从题库随机抽 5 道，选项乱序（正确答案索引随之重定位）→ 重做即新卷
+    const qs = shuffleArr(FINAL_BANK).slice(0,5).map(scrambleOpts);
+    this._render(qs, (nRight, wrongTags)=>{
       const pct = nRight/qs.length;
+      S._lastRight=nRight; S._lastTotal=qs.length;
       S.scores.concept = Math.round(20 + pct*80);
       S.scores.op = S.taskDone[0]?90:55;
       S.scores.data = Math.min(95, 40 + S.records.length*12 + (S.taskDone[1]?15:0));
       S.scores.err = (S.taskDone[1]?80:40) + (S.taskDone[2]?15:0);
       S.scores.reflect = 40 + pct*50;
       if(pct>=0.6) Tasks.pass(3);
-      Report.render(nRight, qs.length);
-      AI.proactive("综合考核完成：答对 "+nRight+"/"+qs.length+"。评估报告已生成，去「评估报告」页查看你的掌握度雷达图和 AI 评语！");
+      Report.render(nRight, qs.length, wrongTags);
+      if(wrongTags.length){
+        const names=[...new Set(wrongTags.map(t=>TAG_NAME[t]||t))].join("、");
+        AI.proactive("综合考核完成：答对 "+nRight+"/"+qs.length+"。我看到你在「"+names+"」上还有漏洞，AI 已现场出了变式题，去「评估报告」页点「挑战 AI 变式题」补一补！");
+      }else{
+        AI.proactive("综合考核完成：答对 "+nRight+"/"+qs.length+"！全部知识点都答对了，评估报告已生成，去「评估报告」页看雷达图和评语吧。");
+      }
     });
   },
-  _render(qs, done){
-    let i=0, right=0; const answers=[];
+  /* 按错题知识点现场生成变式题并追问；答对给「科学反思」加分 */
+  remedial(tags){
+    const list = (tags&&tags.length)? tags : ["cond"];
+    const qs = list.map(t=>{
+      const pool=REMEDIAL[t]||REMEDIAL.cond;
+      const tpl=pool[Math.floor(Math.random()*pool.length)];
+      const r1=[0.70,0.78,0.85][Math.floor(Math.random()*3)];
+      const r2=[0.15,0.22,0.32][Math.floor(Math.random()*3)];
+      const scene=["光滑轴承上的转椅","冰面上的花滑运动员","太空中的宇航员与座椅"][Math.floor(Math.random()*3)];
+      const fill=s=>s.replace(/\{r1\}/g,r1.toFixed(2)).replace(/\{r2\}/g,r2.toFixed(2))
+        .replace(/\{I1\}/g,PHY.I(2,r1).toFixed(2)).replace(/\{I2\}/g,PHY.I(2,r2).toFixed(2))
+        .replace(/\{scene\}/g,scene);
+      return {q:fill(tpl.q), opts:tpl.opts.map(fill), a:tpl.a, exp:fill(tpl.exp), tag:t[0]};
+    });
+    AI.proactive("我根据你的错题现场编了 "+qs.length+" 道变式题，趁热打铁再做一遍——这次做对，「科学反思」维度会加分。");
+    this._render(qs, (nRight)=>{
+      S.scores.reflect=Math.min(100, S.scores.reflect+nRight*4);
+      Report.render(S._lastRight, S._lastTotal, []);   // 重算报告，变式挑战已消化
+      AI.toast("变式题完成："+nRight+"/"+qs.length+"，科学反思已更新！");
+    }, "AI 变式追问");
+  },
+  _render(qs, done, resultTitle){
+    let i=0, right=0; const answers=[], wrongTags=[];
     const body=$("drawerBody");
     function paint(){
       const q=qs[i];
@@ -725,15 +825,20 @@ const Quiz = {
         body.querySelectorAll(".q-opt").forEach(x=>x.disabled=true);
         const good = k===q.a;
         body.querySelector(".q-opt[data-k='"+q.a+"']").classList.add("right");
-        if(!good) b.classList.add("wrong"); else right++;
-        answers.push({q:q.q, ok:good});
+        if(!good){ b.classList.add("wrong"); wrongTags.push(q.tag); } else right++;
+        answers.push({q:q.q, ok:good, tag:q.tag});
         $("qExp").style.display="block";
         $("qNext").style.display="block";
         if(good) AI.toast("答对了！"); else AI.toast("再看看解析");
       }));
       $("qNext").addEventListener("click",()=>{
         i++; if(i<qs.length) paint();
-        else { done(right); showDrawer("综合考核结果", "<div class='card'><h3>得分</h3><p style='font-size:32px;font-weight:800;color:var(--pri)'>"+right+" / "+qs.length+"</p><p>详细分析已写入「评估报告」页。</p></div>"); }
+        else {
+          done(right, [...new Set(wrongTags)]);
+          if(resultTitle===undefined){   // 仅综合考核显示得分卡；变式追问已完成会重绘报告
+            showDrawer("综合考核结果", "<div class='card'><h3>得分</h3><p style='font-size:32px;font-weight:800;color:var(--pri)'>"+right+" / "+qs.length+"</p><p>详细分析已写入「评估报告」页。</p></div>");
+          }
+        }
       });
     }
     paint();
@@ -744,14 +849,21 @@ const Quiz = {
    模块七：评估报告（雷达图 + AI 评语，原创）
    ============================================================ */
 const Report = {
-  render(nRight, nTotal){
+  render(nRight, nTotal, wrongTags){
     const d = S.scores;
+    const wt = wrongTags||[];
+    S._remedialTags = wt.slice();   // 记住错题知识点，供回看时挑战
     const avg = Math.round((d.concept+d.op+d.data+d.err+d.reflect)/5);
     const text = this.comment(nRight, nTotal, avg);
+    const challenge = wt.length ? `
+      <div class="card"><h3>AI 变式挑战</h3>
+        <p>你这次在 <b>${[...new Set(wt.map(t=>TAG_NAME[t]||t))].join("、")}</b> 上失分。AI 已现场编了 ${wt.length} 道变式题，做对可为「科学反思」加分。</p>
+        <div class="btn-row"><button class="btn small primary" id="remedialBtn">挑战 AI 变式题</button></div></div>` : "";
     const html = `
       <div class="card"><h3>总评</h3>
         <p style="font-size:36px;font-weight:800;color:${avg>=80?"var(--ok)":avg>=60?"var(--warn)":"var(--bad)"}">${avg}<span style="font-size:15px;color:var(--sub)"> / 100</span></p>
         <p>${text}</p></div>
+      ${challenge}
       <div class="card"><h3>掌握度雷达图</h3><div id="radarBox"><canvas id="radar" width="300" height="280" style="max-width:100%"></canvas></div></div>
       <div class="card"><h3>答题明细</h3>
         <table><tr><th>维度</th><th>得分</th></tr>
@@ -761,8 +873,14 @@ const Report = {
         <tr><td>误差分析</td><td>${d.err}</td></tr>
         <tr><td>科学反思</td><td>${d.reflect}</td></tr></table></div>
       <div class="card"><h3>建议</h3><p>${this.advice(nRight, nTotal)}</p></div>`;
+    S.reportHTML = html;   // 保存报告，供「评估报告」标签页随时回看
     showDrawer("评估报告", html);
+    this.bindChallenge();
     this.radar();
+  },
+  bindChallenge(){
+    const b=$("remedialBtn");
+    if(b) b.addEventListener("click",()=>Quiz.remedial(S._remedialTags||[]));
   },
   comment(nRight, nTotal, avg){
     if(avg>=85) return "优秀的实验表现！你不仅验证了角动量守恒，还能正确解释收臂加速时的能量来源——这是很多同学都会困惑的地方。你对「守恒条件」的理解已经达到了课程要求之上。";
@@ -1068,8 +1186,14 @@ function openTab(t){
   else if(t==="data") renderData();
   else if(t==="chat") renderChat();
   else if(t==="report"){
-    showDrawer("评估报告", "<div class='card'><h3>尚未生成</h3><p>完成 4 个实验任务后，在「实验任务」页开始综合考核，AI 将自动生成评估报告。</p><p>当前进度：<b>"+S.taskDone.filter(Boolean).length+" / 4</b> 个任务完成，已记录 <b>"+S.records.length+"</b> 组数据。</p></div><div class='btn-row'><button class='btn primary' id='goFinal'>立即考核</button></div>");
-    const g=$("goFinal"); if(g) g.addEventListener("click",()=>Quiz.final());
+    if(S.reportHTML){
+      showDrawer("评估报告", S.reportHTML);
+      Report.bindChallenge();
+      Report.radar();
+    } else {
+      showDrawer("评估报告", "<div class='card'><h3>尚未生成</h3><p>完成 4 个实验任务后，在「实验任务」页开始综合考核，AI 将自动生成评估报告。</p><p>当前进度：<b>"+S.taskDone.filter(Boolean).length+" / 4</b> 个任务完成，已记录 <b>"+S.records.length+"</b> 组数据。</p></div><div class='btn-row'><button class='btn primary' id='goFinal'>立即考核</button></div>");
+      const g=$("goFinal"); if(g) g.addEventListener("click",()=>Quiz.final());
+    }
   }
 }
 document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>openTab(b.dataset.tab)));
