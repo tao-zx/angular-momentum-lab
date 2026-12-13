@@ -1,0 +1,1166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>角动量转台 · 角动量守恒虚拟仿真</title>
+<style>
+/* ============================================================
+   角动量转台 —— 角动量守恒虚拟仿真实验
+   单文件 H5 · 零外部依赖 · 大控件布局（PhET 风格）
+   作者：25人工智能3班 陶子萱 202500502046
+   ============================================================ */
+:root{
+  --bg:#f4f5f7; --panel:#ffffff; --ink:#242424; --sub:#5b6675;
+  --line:#c9ced6; --pri:#212121; --pri-dark:#000000; --ok:#15803d;
+  --warn:#b45309; --bad:#b91c1c; --ai:#374151; --ai-bg:#f4f5f7;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  background:var(--bg); color:var(--ink); overflow:hidden;
+  display:flex; flex-direction:column; touch-action:manipulation;
+}
+/* ---------- 顶栏 ---------- */
+header{
+  background:var(--panel); border-bottom:2px solid var(--ink);
+  padding:12px 18px; display:flex; align-items:center; gap:12px; flex-shrink:0;
+}
+header .logo{width:42px;height:42px;background:#212121;
+  display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:20px}
+header h1{font-size:21px;font-weight:800}
+header p{font-size:14px;color:var(--sub)}
+header .sp{flex:1}
+.icon-btn{min-width:46px;height:46px;padding:0 12px;border:2px solid var(--ink);background:var(--panel);
+  font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--ink)}
+.icon-btn:active{background:#e4e7ec}
+/* ---------- 主区 ---------- */
+main{flex:1;display:flex;min-height:0}
+#stageWrap{flex:1;display:flex;flex-direction:column;min-width:0}
+#canvasBox{flex:1;position:relative;display:flex;align-items:center;justify-content:center;
+  background:#ffffff;border-bottom:2px solid var(--ink);min-height:0}
+canvas#stage{max-width:100%;max-height:100%;touch-action:none}
+#stateChip{position:absolute;top:12px;left:14px;background:#ffffff;border:2px solid var(--ink);
+  padding:8px 14px;font-size:15px;color:var(--sub)}
+#stateChip b{color:var(--ink);font-size:17px}
+#modeChip{position:absolute;top:12px;right:14px;background:#212121;border:2px solid #212121;color:#fff;
+  padding:8px 14px;font-size:15px;font-weight:700;cursor:pointer}
+#insight{position:absolute;top:76px;left:14px;max-width:300px;background:#ffffff;border:2px solid #212121;
+  padding:10px 14px;font-size:13.5px;line-height:1.6;color:var(--ink)}
+#insight .who{font-weight:800;font-size:12px;color:var(--sub);margin-bottom:3px}
+#proactive{position:absolute;left:14px;right:14px;bottom:14px;max-width:620px;margin:0 auto;
+  background:#ffffff;border:2px solid var(--ink);padding:12px 16px;font-size:15px;
+  color:var(--ink);display:none;cursor:pointer}
+#proactive .who{font-weight:800;color:var(--ink);font-size:14px;margin-bottom:4px}
+/* ---------- 控制台（大控件） ---------- */
+#console{background:var(--panel);border-top:2px solid var(--ink);padding:14px 20px 16px;flex-shrink:0}
+/* 桌面端：控制台放到画布右侧，画布占主体（PhET 布局） */
+@media(min-width:900px){
+  #stageWrap{flex-direction:row}
+  #canvasBox{flex:1;border-bottom:none;border-right:2px solid var(--ink)}
+  #console{width:470px;border-top:none;overflow-y:auto}
+}
+/* ---------- 移动端紧凑布局 ---------- */
+@media(max-width:899px){
+  header{padding:8px 12px;gap:8px}
+  header .logo{width:34px;height:34px;font-size:16px}
+  header h1{font-size:17px}
+  header p{font-size:12px}
+  .icon-btn{min-width:40px;height:38px;font-size:13px;padding:0 8px}
+  #canvasBox{min-height:190px}
+  #stateChip{padding:5px 9px;font-size:12px;top:8px;left:8px}
+  #stateChip b{font-size:13px}
+  #modeChip{padding:5px 9px;font-size:12px;top:8px;right:8px}
+  #insight{left:8px;right:8px;max-width:none;top:52px;padding:7px 10px;font-size:12px;line-height:1.5}
+  #proactive{font-size:13px;padding:9px 12px;bottom:8px}
+  #console{padding:8px 12px 10px}
+  .readouts{grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
+  .ro{padding:6px 2px;border-width:1.5px}
+  .ro .k{font-size:11px}
+  .ro .v{font-size:17px}
+  .ro .u{font-size:10px}
+  .slider-row{gap:8px;margin:7px 0}
+  .slider-row label{font-size:14px;width:auto;flex-shrink:0}
+  .slider-row input[type=range]{height:32px}
+  .slider-row input[type=range]::-webkit-slider-thumb{width:24px;height:24px;margin-top:-8px}
+  .slider-row input[type=range]::-moz-range-thumb{width:24px;height:24px}
+  .slider-row .sv{font-size:14px;width:auto;min-width:64px;flex-shrink:0}
+  .btn-row{gap:6px;margin-top:8px}
+  .btn{padding:11px 4px;font-size:14px}
+  nav button{padding:11px 2px;font-size:13.5px}
+}
+.readouts{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px}
+.ro{flex:1;background:#f4f5f7;border:2px solid var(--ink);padding:10px 6px;text-align:center}
+.ro .k{font-size:14px;color:var(--sub);font-weight:600}
+.ro .v{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.2}
+.ro .u{font-size:12px;color:var(--sub)}
+.slider-row{display:flex;align-items:center;gap:12px;margin:12px 0}
+.slider-row label{font-size:17px;color:var(--ink);font-weight:600;width:150px;flex-shrink:0}
+.slider-row input[type=range]{flex:1;-webkit-appearance:none;appearance:none;background:transparent;height:36px}
+.slider-row input[type=range]::-webkit-slider-runnable-track{height:10px;background:#d5d9df;border:1px solid var(--line)}
+.slider-row input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;background:#212121;border:3px solid #fff;outline:2px solid #212121;margin-top:-11px;cursor:pointer}
+.slider-row input[type=range]::-moz-range-track{height:10px;background:#d5d9df;border:1px solid var(--line)}
+.slider-row input[type=range]::-moz-range-thumb{width:30px;height:30px;background:#212121;border:3px solid #fff;outline:2px solid #212121;cursor:pointer}
+.slider-row .sv{font-size:17px;font-weight:800;width:110px;text-align:right;flex-shrink:0;font-variant-numeric:tabular-nums}
+.btn-row{display:flex;gap:10px;margin-top:12px}
+button{font-family:inherit;cursor:pointer}
+.btn{flex:1;border:2px solid var(--ink);padding:15px 8px;font-size:17px;font-weight:700;
+  background:#eef1f6;color:var(--ink)}
+.btn:active{background:#dfe3ea}
+.btn.primary{background:var(--pri);color:#fff}
+.btn.primary:active{background:var(--pri-dark)}
+.btn.ghost{background:var(--panel)}
+.btn.small{padding:10px 14px;font-size:15px;flex:none}
+/* ---------- 底部导航（黑条，PhET 风格） ---------- */
+nav{display:flex;background:#212121;border-top:2px solid #212121;flex-shrink:0}
+nav button{flex:1;border:none;background:none;padding:15px 2px;font-size:16px;color:rgba(255,255,255,.72);
+  display:flex;align-items:center;justify-content:center;gap:6px;font-weight:600}
+nav button.on{color:#fff;font-weight:800;background:#242424}
+/* ---------- 抽屉面板 ---------- */
+.drawer{position:fixed;inset:0;z-index:40;display:none}
+.drawer.open{display:block}
+.drawer .mask{position:absolute;inset:0;background:rgba(15,22,40,.4)}
+.sheet{position:absolute;left:0;right:0;bottom:0;top:6%;background:var(--bg);
+  display:flex;flex-direction:column;border-top:2px solid var(--ink)}
+@media(min-width:900px){
+  .sheet{left:auto;right:0;top:0;bottom:0;width:520px;border-left:2px solid var(--ink)}
+}
+.sheet-head{padding:14px 18px;display:flex;align-items:center;gap:10px;border-bottom:2px solid var(--ink);
+  background:var(--panel);flex-shrink:0}
+.sheet-head h2{font-size:18px;font-weight:800;flex:1}
+.sheet-body{flex:1;overflow-y:auto;padding:16px 18px;-webkit-overflow-scrolling:touch}
+/* ---------- 聊天 ---------- */
+#chatLog{display:flex;flex-direction:column;gap:12px}
+.msg{max-width:88%;padding:11px 14px;font-size:15.5px;line-height:1.65;white-space:pre-wrap;word-break:break-word}
+.msg.ai{background:#ffffff;color:var(--ink);border:2px solid var(--ink);align-self:flex-start}
+.msg.me{background:#212121;color:#fff;align-self:flex-end;border:2px solid #212121}
+.msg .fu{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.fu span{background:#fff;border:1px solid var(--ink);color:var(--ink);padding:7px 12px;font-size:14px;cursor:pointer}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 14px;background:var(--panel);border-top:2px solid var(--ink);flex-shrink:0}
+.chips span{flex-shrink:0;background:#f4f5f7;border:1px solid var(--ink);color:var(--ink);
+  padding:9px 14px;font-size:14px;font-weight:600;cursor:pointer}
+.chat-input{display:flex;gap:8px;padding:12px 14px;background:var(--panel);border-top:2px solid var(--ink);flex-shrink:0}
+.chat-input input{flex:1;border:2px solid var(--ink);padding:12px 14px;font-size:16px;outline:none;background:#fff}
+.chat-input .icon-btn{min-width:52px}
+.chat-input .icon-btn.rec{background:#fee2e2;border-color:#b91c1c}
+/* ---------- 通用卡片 / 表格 ---------- */
+.card{background:var(--panel);border:2px solid var(--ink);
+  padding:15px 17px;margin-bottom:14px}
+.card h3{font-size:17px;font-weight:800;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.card p,.card li{font-size:15px;color:#3d4654;line-height:1.75}
+.card b{color:var(--ink)}
+table{width:100%;border-collapse:collapse;font-size:14px;margin:10px 0}
+th,td{border:1px solid var(--line);padding:7px 6px;text-align:center;font-variant-numeric:tabular-nums;background:#fff}
+th{background:#f4f5f7;color:var(--sub);font-weight:700}
+.tag{display:inline-block;font-size:13px;padding:3px 10px;font-weight:700}
+.tag.done{background:#dcfce7;color:#15803d}.tag.doing{background:#fef3c7;color:#b45309}.tag.lock{background:#eef1f6;color:var(--sub)}
+.badge{width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;
+  font-size:15px;font-weight:800;color:#fff;flex-shrink:0}
+.badge.ok{background:var(--ok)}.badge.no{background:#c7cdd8}.badge.err{background:var(--bad)}
+/* ---------- 模态 ---------- */
+.modal{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;padding:20px}
+.modal.open{display:flex}
+.modal .mask{position:absolute;inset:0;background:rgba(15,22,40,.45)}
+.modal .box{position:relative;background:var(--panel);border:2px solid var(--ink);max-width:480px;width:100%;
+  max-height:86%;overflow-y:auto;padding:20px 22px}
+.modal h2{font-size:19px;font-weight:800;margin-bottom:12px}
+.modal p,.modal li{font-size:15px;color:#3d4654;line-height:1.75;margin-bottom:10px}
+.modal b{color:var(--ink)}
+.modal .close{position:absolute;top:12px;right:12px}
+/* ---------- 测验 ---------- */
+.q-opt{display:block;width:100%;text-align:left;border:2px solid var(--line);background:#fff;
+  padding:14px 16px;font-size:15.5px;margin:9px 0;line-height:1.55;color:var(--ink)}
+.q-opt.sel{border-color:var(--pri);background:#f4f5f7}
+.q-opt.right{border-color:var(--ok);background:#f0fdf4}
+.q-opt.wrong{border-color:var(--bad);background:#fef2f2}
+.q-exp{background:#f4f5f7;border:1px solid var(--line);padding:12px 14px;font-size:14.5px;color:#3d4654;
+  line-height:1.7;margin-top:10px;display:none}
+/* ---------- 雷达图 ---------- */
+#radarBox{display:flex;justify-content:center}
+/* toast */
+#toast{position:fixed;top:70px;left:50%;transform:translateX(-50%);background:#212121;color:#fff;
+  border:2px solid #212121;padding:12px 18px;font-size:15px;font-weight:600;z-index:80;display:none;max-width:88%}
+::-webkit-scrollbar{width:0;height:0}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">转</div>
+  <div><h1>角动量转台</h1><p>角动量守恒 · 虚拟仿真实验</p></div>
+  <div class="sp"></div>
+  <button class="icon-btn" id="btnHelp" title="使用说明">帮助</button>
+  <button class="icon-btn" id="btnSettings" title="设置">设置</button>
+</header>
+
+<main>
+  <div id="stageWrap">
+    <div id="canvasBox">
+      <canvas id="stage"></canvas>
+      <div id="stateChip">I = <b id="chipI">—</b> kg·m² &nbsp;&nbsp; ω = <b id="chipW">—</b> rad/s</div>
+      <div id="modeChip">模式：自由探索</div>
+      <div id="insight"><div class="who">物理解读</div><div id="insightText">转椅静止。设定初始角速度后点「推动旋转」开始实验；拖动「手臂伸展」改变转动惯量。</div></div>
+      <div id="proactive"><div class="who">AI 助教 · 主动提示</div><div id="proactiveText"></div></div>
+    </div>
+    <div id="console">
+      <div class="readouts">
+        <div class="ro"><div class="k">转动惯量 I</div><div class="v" id="roI">3.00</div><div class="u">kg·m²</div></div>
+        <div class="ro"><div class="k">角速度 ω</div><div class="v" id="roW">0.00</div><div class="u">rad/s</div></div>
+        <div class="ro"><div class="k">角动量 L=Iω</div><div class="v" id="roL">0.00</div><div class="u">kg·m²/s</div></div>
+        <div class="ro"><div class="k">动能 E=½Iω²</div><div class="v" id="roE">0.00</div><div class="u">J</div></div>
+      </div>
+      <div class="slider-row">
+        <label>手臂伸展 r</label><input type="range" id="slR" min="0.15" max="0.90" step="0.01" value="0.70">
+        <div class="sv" id="svR">0.70 m</div>
+      </div>
+      <div class="slider-row">
+        <label>哑铃质量 m</label><input type="range" id="slM" min="0.5" max="5.0" step="0.1" value="2.0">
+        <div class="sv" id="svM">2.0 kg</div>
+      </div>
+      <div class="slider-row" id="rowW0">
+        <label>初始角速度 ω₀</label><input type="range" id="slW0" min="0.5" max="6.0" step="0.1" value="2.0">
+        <div class="sv" id="svW0">2.0 rad/s</div>
+      </div>
+      <div class="slider-row" id="rowFric" style="display:none">
+        <label>摩擦力矩 τ</label><input type="range" id="slF" min="0.02" max="0.5" step="0.01" value="0.10">
+        <div class="sv" id="svF">0.10 N·m</div>
+      </div>
+      <div class="btn-row">
+        <button class="btn primary" id="btnPush">推动旋转</button>
+        <button class="btn" id="btnPause">暂停</button>
+        <button class="btn ghost" id="btnReset">重置</button>
+        <button class="btn ghost" id="btnRecord">记录数据</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<nav>
+  <button data-tab="lab" class="on">实验台</button>
+  <button data-tab="tasks">实验任务</button>
+  <button data-tab="data">数据记录</button>
+  <button data-tab="chat" id="navChat">AI 助教</button>
+  <button data-tab="report">评估报告</button>
+</nav>
+
+<!-- 抽屉：通用容器 -->
+<div class="drawer" id="drawer">
+  <div class="mask" id="drawerMask"></div>
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2 id="drawerTitle">面板</h2>
+      <button class="icon-btn" id="drawerClose">关闭</button>
+    </div>
+    <div class="sheet-body" id="drawerBody"></div>
+  </div>
+</div>
+
+<!-- AI 对话输入区（固定，随抽屉出现） -->
+<div id="chatDock" style="display:none;position:fixed;left:0;right:0;bottom:0;z-index:41">
+  <div class="chips" id="chips"></div>
+  <div class="chat-input">
+    <button class="icon-btn" id="btnMic" title="语音提问">语音</button>
+    <input id="chatInput" placeholder="向 AI 助教提问…" enterkeyhint="send">
+    <button class="icon-btn" id="btnSend" style="background:#212121;color:#fff">发送</button>
+    <button class="icon-btn" id="btnTTS" title="语音播报开关">播报</button>
+  </div>
+</div>
+
+<!-- 设置 -->
+<div class="modal" id="mdSettings">
+  <div class="mask" data-close></div>
+  <div class="box">
+    <button class="icon-btn close" data-close>关闭</button>
+    <h2>设置</h2>
+    <p><b>AI 引擎选择</b></p>
+    <div style="display:flex;gap:10px;margin-bottom:12px">
+      <button class="btn" id="engLocal" style="flex:1">离线智能引擎<br><small style="font-weight:400">默认 · 无需联网</small></button>
+      <button class="btn" id="engOllama" style="flex:1">本地大模型<br><small style="font-weight:400">Ollama · 加分项</small></button>
+    </div>
+    <div id="ollamaBox" style="display:none">
+      <p>本页面可接入你电脑上<b>本地部署的 Ollama 大模型</b>，实现完全离线的生成式 AI 能力（对应作业加分项 1）。手机与电脑需在同一局域网，地址填电脑 IP。</p>
+      <input id="ollamaUrl" placeholder="http://192.168.x.x:11434" style="width:100%;border:2px solid var(--ink);padding:12px;font-size:15px;margin-bottom:10px">
+      <div style="display:flex;gap:10px">
+        <button class="btn small ghost" id="btnTestOllama">测试连接</button>
+        <select id="ollamaModel" style="flex:1;border:2px solid var(--ink);padding:8px;font-size:14px"><option value="">— 先测试连接 —</option></select>
+      </div>
+      <p id="ollamaStatus" style="margin-top:10px;font-size:14px"></p>
+    </div>
+    <p><b>语音交互</b>：AI 回复可自动语音播报；点击「语音」按钮可语音提问（需要 Chrome/Edge 或系统支持）。</p>
+    <p style="font-size:13px">本页面为纯前端单文件应用，不采集任何数据，所有计算均在本地完成。</p>
+  </div>
+</div>
+
+<!-- 帮助 -->
+<div class="modal" id="mdHelp">
+  <div class="mask" data-close></div>
+  <div class="box">
+    <button class="icon-btn close" data-close>关闭</button>
+    <h2>使用说明</h2>
+    <p><b>① 自由探索</b>：拖动「手臂伸展 r」滑块改变转动惯量 I，点击「推动旋转」获得初始角速度。观察 ω、L、E 三个读数如何变化——你会发现：手臂收拢（r 变小）→ I 变小 → ω 变快，而 L=Iω 始终不变！</p>
+    <p><b>② 实验任务</b>：按引导完成 3 个探究任务（验证守恒 → 探究动能之谜 → 守恒的条件），AI 助教会实时检查你的数据。</p>
+    <p><b>③ AI 助教</b>：随时提问，它知道你当前的实验状态；遇到困难它先给提示而不是直接给答案。它还会在发现你的操作或数据有问题时主动提醒。</p>
+    <p><b>④ 评估报告</b>：完成综合考核后，生成掌握度雷达图与 AI 评语，可截图保存。</p>
+    <p><b>核心公式</b>：转动惯量 I = I身 + 2mr²（两个哑铃对称分布）；角动量 L = Iω，系统所受合外力矩为零时守恒；动能 E = L²/(2I)，收臂时 I 减小、E 增大——多出的能量来自手臂肌肉做的功，并非凭空产生。</p>
+    <p><b>小贴士</b>：花样滑冰运动员原地旋转时收臂加速，用的正是角动量守恒——在本实验里亲手试一遍！</p>
+    <button class="btn primary" data-close style="width:100%;margin-top:8px">开始实验</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+"use strict";
+/* ============================================================
+   模块一：物理引擎（原创核心逻辑）
+   模型：人 + 转椅 + 两个哑铃，绕竖直轴转动（俯视）
+   I = I_body + 2·m·r²      （两臂对称，各持一个哑铃）
+   无外力矩时 L = Iω 守恒；存在摩擦力矩 τ 时 dL/dt = -τ
+   动能 E = L²/(2I)，收臂时 I 减小 → E 增大（肌肉做功）
+   ============================================================ */
+const PHY = {
+  I_BODY: 2.5,          // 人+转椅自身转动惯量 (kg·m²)
+  g: 9.8,
+  I(m, r){ return this.I_BODY + 2 * m * r * r; },
+  W(I, L){ return L / I; },               // ω = L/I
+  E(I, L){ return L * L / (2 * I); },     // 动能
+};
+
+/* ---------- 全局实验状态 ---------- */
+const S = {
+  m: 2.0, r: 0.70,
+  L: 0, theta: 0, running: false, paused: false,
+  friction: 0,           // N·m，0 表示理想无摩擦
+  mode: "free",          // free | task
+  records: [],           // {t, I, w, L, E, note}
+  pair: null,            // 任务二的前后对比 {Ib,wb,Eb,rb}
+  taskIdx: 0,            // 当前任务 0..3
+  taskDone: [false,false,false,false],
+  quizIdx: -1, quizAns: [],
+  scores: {concept:0, op:0, data:0, err:0, reflect:0},
+  ttsOn: false,
+  engine: "local",       // local | ollama
+  ollamaUrl: "", ollamaModel: "",
+  aiMemory: [],          // 对话历史（供 ollama）
+  askedOnce: false,
+  t0: performance.now(),
+};
+
+/* ============================================================
+   模块二：舞台渲染（Canvas 俯视动画，原创绘制）
+   ============================================================ */
+const cv = document.getElementById("stage");
+const cx = cv.getContext("2d");
+let DPR = Math.min(window.devicePixelRatio || 1, 2);
+
+function fitCanvas(){
+  const box = document.getElementById("canvasBox");
+  const w = box.clientWidth, h = box.clientHeight;
+  const size = Math.min(w, h, 640);
+  cv.style.width = size+"px"; cv.style.height = size+"px";
+  cv.width = size*DPR; cv.height = size*DPR;
+  cx.setTransform(DPR,0,0,DPR,0,0);
+  SCALE = (size/2)*0.78/0.9;   // 比例尺随画布自适应：r=0.9m 时哑铃约在 0.78 半径处
+}
+window.addEventListener("resize", fitCanvas);
+
+let SCALE = 150; // 像素/米（fitCanvas 中按画布尺寸更新）
+
+function draw(now){
+  const size = parseFloat(cv.style.width)||400;
+  const c = size/2;
+  cx.clearRect(0,0,size,size);
+
+  // 地板刻度环
+  cx.save(); cx.translate(c,c);
+  for(let rr=1; rr<=3; rr++){
+    cx.beginPath(); cx.arc(0,0,rr*60,0,Math.PI*2);
+    cx.strokeStyle = "rgba(130,130,130,.15)"; cx.lineWidth = 1; cx.setLineDash([4,6]); cx.stroke();
+  }
+  cx.setLineDash([]);
+
+  // 中心转轴
+  cx.beginPath(); cx.arc(0,0,5,0,Math.PI*2); cx.fillStyle="#3a3a3a"; cx.fill();
+
+  // 哑铃轨迹圈（当前臂展半径）
+  const rNow = S.r*SCALE;
+  cx.beginPath(); cx.arc(0,0,rNow+12,0,Math.PI*2);
+  cx.strokeStyle = "rgba(90,90,90,.28)"; cx.lineWidth = 1.5; cx.setLineDash([8,8]); cx.stroke();
+  cx.setLineDash([]);
+
+  // 角度刻度盘（每 30° 一格，0/90/180/270 为主刻度）
+  const base = 0.9*SCALE;
+  for(let a=0;a<360;a+=30){
+    const rad=a*Math.PI/180, main=(a%90===0);
+    const r1 = main? base+6 : base+14, r2 = base+24;
+    cx.beginPath();
+    cx.moveTo(Math.cos(rad)*r1, Math.sin(rad)*r1);
+    cx.lineTo(Math.cos(rad)*r2, Math.sin(rad)*r2);
+    cx.strokeStyle = main? "rgba(60,60,60,.45)" : "rgba(60,60,60,.22)";
+    cx.lineWidth = main? 2:1; cx.stroke();
+    if(main){
+      cx.fillStyle="rgba(60,60,60,.55)"; cx.font="12px sans-serif";
+      cx.textAlign="center"; cx.textBaseline="middle";
+      cx.fillText(a+"°", Math.cos(rad)*(r2+14), Math.sin(rad)*(r2+14));
+    }
+  }
+
+  // 运动轨迹残影
+  const I = PHY.I(S.m,S.r), w = Math.abs(S.L/I);
+  if(S.running && !S.paused && w>0.5){
+    for(let i=1;i<=5;i++){
+      const a = S.theta - Math.sign(S.L)*i*0.09*Math.min(w,6);
+      cx.save(); cx.rotate(a); cx.globalAlpha = 0.05*(6-i)/5;
+      drawRig(S.r*SCALE, true); cx.restore();
+    }
+  }
+
+  cx.rotate(S.theta);
+  drawRig(S.r*SCALE, false);
+  cx.restore();
+
+  // 转速表（右下角圆弧）
+  drawGauge(c, size, w);
+
+  requestAnimationFrame(draw);
+}
+
+function drawRig(rpx, ghost){
+  const g = ghost;
+  // 转椅座盘
+  cx.beginPath(); cx.arc(0,0,36,0,Math.PI*2);
+  cx.fillStyle = g? "rgba(170,170,170,.5)" : "#ececec"; cx.fill();
+  cx.strokeStyle = g? "rgba(150,150,150,.5)" : "#b0b0b0"; cx.lineWidth = 2; cx.stroke();
+  // 靠背（身后 -x 方向）
+  cx.beginPath(); cx.arc(-8,0,27, -Math.PI/2, Math.PI/2);
+  cx.strokeStyle = g? "rgba(150,150,150,.5)" : "#cfcfcf"; cx.lineWidth = 7; cx.stroke();
+  // 座面刻线
+  cx.beginPath(); cx.arc(0,0,27,0,Math.PI*2); cx.strokeStyle="rgba(150,150,150,.5)"; cx.lineWidth=1; cx.stroke();
+
+  // 手臂（肤色，从肩向两侧平伸）
+  cx.strokeStyle = g? "rgba(165,165,165,.5)" : "#e0b08a";
+  cx.lineWidth = 8; cx.lineCap="round";
+  cx.beginPath(); cx.moveTo(0,-20); cx.lineTo(rpx-10,-20); cx.stroke();
+  cx.beginPath(); cx.moveTo(0, 20); cx.lineTo(rpx-10, 20); cx.stroke();
+
+  // 哑铃（两端，带握把）
+  for(const sy of [-20, 20]){
+    cx.beginPath(); cx.arc(rpx, sy, 14, 0, Math.PI*2);
+    const grd = cx.createRadialGradient(rpx-4,sy-4,2, rpx,sy,14);
+    grd.addColorStop(0,"#5d5d5d"); grd.addColorStop(1,"#2f2f2f");
+    cx.fillStyle = grd; cx.fill();
+    cx.strokeStyle="#242424"; cx.lineWidth=1.5; cx.stroke();
+    cx.beginPath(); cx.moveTo(rpx-10,sy); cx.lineTo(rpx+10,sy);
+    cx.strokeStyle="#9a9a9a"; cx.lineWidth=5; cx.stroke();
+  }
+
+  // 手（握哑铃的小圆，肤色）
+  cx.fillStyle = g? "rgba(165,165,165,.5)" : "#e0b08a";
+  cx.beginPath(); cx.arc(rpx-8,-20,6,0,Math.PI*2); cx.fill();
+  cx.beginPath(); cx.arc(rpx-8, 20,6,0,Math.PI*2); cx.fill();
+
+  // 肩膀/躯干（横向椭圆，左右宽 = 肩宽）
+  cx.fillStyle = g? "rgba(140,140,140,.6)" : "#4a4a4a";
+  cx.beginPath(); cx.ellipse(0,0,17,26,0,0,Math.PI*2); cx.fill();
+
+  // 头（前方 +x 方向，肤色圆 + 头发）
+  cx.fillStyle = g? "rgba(160,160,160,.6)" : "#f2c9a0";
+  cx.beginPath(); cx.arc(22,0,13,0,Math.PI*2); cx.fill();
+  cx.strokeStyle = g? "rgba(130,130,130,.6)" : "#d99a63"; cx.lineWidth=1.5; cx.stroke();
+  // 头发（头顶深色）
+  cx.fillStyle = g? "rgba(110,110,110,.6)" : "#3a3a3a";
+  cx.beginPath(); cx.arc(22,-2,11, Math.PI*0.9, Math.PI*2.1); cx.fill();
+}
+
+function drawGauge(c, size, w){
+  // 与刻度盘同心的转速外圈弧：ω 越大弧越满（从顶部顺时针增长）
+  const base = 0.9*SCALE;
+  const R = Math.min(base+52, c-10);
+  const maxW = 8;
+  cx.save(); cx.translate(c,c);
+  cx.beginPath(); cx.arc(0,0,R, -Math.PI/2, -Math.PI/2 + Math.PI*1.999);
+  cx.strokeStyle="#e4e4e4"; cx.lineWidth=8; cx.lineCap="round"; cx.stroke();
+  const frac = Math.min(w/maxW,1);
+  if(frac>0){
+    const g2 = cx.createLinearGradient(-R,0,R,0);
+    g2.addColorStop(0,"#6b7280"); g2.addColorStop(1,"#212121");
+    cx.beginPath(); cx.arc(0,0,R, -Math.PI/2, -Math.PI/2 + Math.PI*2*frac);
+    cx.strokeStyle=g2; cx.lineWidth=8; cx.stroke();
+  }
+  cx.restore();
+}
+
+/* ============================================================
+   模块三：主循环
+   ============================================================ */
+let lastT = performance.now();
+function loop(now){
+  const dt = Math.min((now-lastT)/1000, 0.05); lastT = now;
+  if(S.running && !S.paused){
+    if(S.friction>0 && S.L!==0){
+      const dL = S.friction*dt;
+      S.L = Math.abs(S.L)<=dL ? 0 : S.L - Math.sign(S.L)*dL;
+    }
+    const I = PHY.I(S.m,S.r);
+    const w = PHY.W(I,S.L);
+    S.theta += w*dt;
+    if(Math.abs(S.L)<1e-4 && S.friction>0) S.L=0;
+    // 摩擦耗尽时自动提示（任务三观察点）
+    if(S.friction>0 && S.L===0 && S.mode==="task" && S.taskIdx===2 && !S._fricEndNoted){
+      S._fricEndNoted = true;
+      AI.proactive("注意到转椅完全停下来了：摩擦力矩持续做负功，把角动量一点点\"偷\"走了。这时 L 还守恒吗？试着记录停止前后的数据对比一下。");
+    }
+  }
+  updateReadouts();
+  requestAnimationFrame(loop);
+}
+
+function updateReadouts(){
+  const I = PHY.I(S.m,S.r), w = PHY.W(I,S.L), E = PHY.E(I,S.L);
+  document.getElementById("roI").textContent = I.toFixed(2);
+  document.getElementById("roW").textContent = w.toFixed(2);
+  document.getElementById("roL").textContent = S.L.toFixed(2);
+  document.getElementById("roE").textContent = E.toFixed(2);
+  document.getElementById("chipI").textContent = I.toFixed(2);
+  document.getElementById("chipW").textContent = w.toFixed(2);
+  // 实时物理解读（知识补充）
+  const el = document.getElementById("insightText");
+  if(el){
+    let txt;
+    if(!S.running || S.L===0 && S.friction===0){
+      txt = "转椅静止。设定初始角速度后点「推动旋转」开始实验；拖动「手臂伸展」改变转动惯量。";
+    }else if(S.friction>0){
+      txt = S.L===0
+        ? "转椅已停止：摩擦力矩把角动量消耗尽了（dL/dt = -τ）。守恒条件被破坏，L 不再守恒。"
+        : "摩擦力矩做负功：L 正在衰减（dL/dt = -τ），ω 随之减小。此时合外力矩不为零，守恒条件不成立。";
+    }else{
+      const dr = PHY.I(S.m,S.r) - (S._I0 || PHY.I(S.m,S.r));
+      txt = dr < -0.15
+        ? "收臂中：I 减小 → ω 增大，但 L=Iω 始终不变（角动量守恒）。动能 E=L²/2I 反而增大——这是肌肉做功的结果。"
+        : dr > 0.15
+        ? "展臂中：I 增大 → ω 减小，L=Iω 依然不变（角动量守恒）。"
+        : "匀速转动：系统所受合外力矩为零，L=Iω 保持恒定。试着拖动手臂滑块，观察 ω 与 E 如何变化。";
+    }
+    el.textContent = txt;
+  }
+}
+
+/* ============================================================
+   模块四：控件绑定
+   ============================================================ */
+const $ = id => document.getElementById(id);
+
+$("slR").addEventListener("input", e=>{
+  const oldI = PHY.I(S.m,S.r);
+  S.r = parseFloat(e.target.value);
+  $("svR").textContent = S.r.toFixed(2)+" m";
+  const I = PHY.I(S.m,S.r);
+  if(S.running && S.friction===0 && S.L!==0){
+    const w = PHY.W(I,S.L);
+    // 收臂瞬间动能跳升 → 触发误区诊断
+    if(oldI - I > 0.8 && !S._misconceptionAsked && S.askedOnce){
+      S._misconceptionAsked = true;
+      AI.proactive("我发现一个\"奇怪\"的现象：你把手臂收拢后，转动动能 E 反而增大了！能量不会凭空产生——你觉得这些额外的动能是从哪来的？（可以点 AI 助教聊聊）");
+    }
+  }
+});
+$("slM").addEventListener("input", e=>{
+  S.m = parseFloat(e.target.value);
+  $("svM").textContent = S.m.toFixed(1)+" kg";
+});
+$("slW0").addEventListener("input", e=>{ $("svW0").textContent = parseFloat(e.target.value).toFixed(1)+" rad/s"; });
+$("slF").addEventListener("input", e=>{ S.friction = parseFloat(e.target.value); $("svF").textContent = S.friction.toFixed(2)+" N·m"; });
+
+$("btnPush").addEventListener("click", ()=>{
+  if(S.L===0){
+    const I = PHY.I(S.m,S.r);
+    S.L = I * parseFloat($("slW0").value);
+    S._I0 = I;
+    S.running = true; S.paused = false;
+    $("btnPush").textContent = "再推一把";
+    AI.proactive("开始旋转了！现在试着拖动「手臂伸展」滑块，把手臂慢慢收拢，盯着 ω 和 L 的读数，看看谁在变、谁没变。");
+  }else{
+    S.L *= 1.25; // 再推一把：人蹬地属于外力矩作用
+    AI.toast("又施加了一次外力冲量，L 增大了 25%（蹬地属于外力矩作用，此时不守恒哦）");
+  }
+});
+$("btnPause").addEventListener("click", ()=>{
+  if(!S.running) return;
+  S.paused = !S.paused;
+  $("btnPause").textContent = S.paused? "继续":"暂停";
+});
+$("btnReset").addEventListener("click", ()=>{
+  S.L=0; S.theta=0; S.running=false; S.paused=false; S.friction=0;
+  $("slF").value=0.10; $("svF").textContent="0.10 N·m";
+  $("rowFric").style.display="none";
+  $("btnPush").textContent="推动旋转"; $("btnPause").textContent="暂停";
+  updateModeChip();
+});
+$("btnRecord").addEventListener("click", ()=>recordData());
+
+// 右上角模式标签：点击弹出模式说明
+$("modeChip").addEventListener("click", ()=>{
+  AI.toast(S.mode==="free"
+    ? "「自由探索」是当前模式的状态标签：无任务引导，可随意调参数观察。想做引导实验请点底部「实验任务」，再点「开始任务」。"
+    : "当前处于任务模式，右上角显示的就是你正在做的任务；按「实验任务」页的引导操作即可，做完一个自动切下一个。");
+});
+
+function recordData(note){
+  const I = PHY.I(S.m,S.r), w = PHY.W(I,S.L), E = PHY.E(I,S.L);
+  S.records.push({ t:((performance.now()-S.t0)/1000), I, w, L:S.L, E, note: note||"" , r:S.r, m:S.m});
+  renderData();
+  AI.toast("已记录 1 组数据（共 "+S.records.length+" 组）");
+  Tasks.onRecord();
+  return S.records[S.records.length-1];
+}
+
+/* ============================================================
+   模块五：实验任务系统（引导式探究）
+   ============================================================ */
+const Tasks = {
+  defs: [
+    { t:"任务一 · 验证角动量守恒", desc:"在<b>无摩擦</b>条件下推动旋转后，改变 3 种不同的手臂伸展度，各记录 1 组数据（共 ≥4 组）。AI 将检验各组的 L=Iω 是否一致（偏差 ≤5%）。",
+      check(){
+        const rs = S.records.filter(x=>!x.note && x.L>0.3);
+        if(rs.length<4) return {ok:false, msg:"还需要 "+(4-rs.length)+" 组数据（推动旋转后在不用手臂伸展度下点「记录数据」）"};
+        const mean = rs.reduce((s,x)=>s+x.L,0)/rs.length;
+        const dev = Math.max(...rs.map(x=>Math.abs(x.L-mean)/mean));
+        if(dev<=0.05){ Tasks.pass(0); return {ok:true, msg:"太棒了！"+rs.length+" 组数据的角动量偏差仅 "+(dev*100).toFixed(1)+"%，L=Iω 在无外力矩时严格守恒，实验验证成功！"}; }
+        return {ok:false, msg:"各组 L 偏差达 "+(dev*100).toFixed(1)+"%（>5%）。提示：记录期间不要按「再推一把」，也不要开启摩擦。"}; } },
+    { t:"任务二 · 动能之谜", desc:"先在<b>手臂展开</b>（r>0.6 m）时按「记录对比起点」，再把手臂收拢到 r<0.35 m，按「记录对比终点」。观察动能变化并回答问题：多出来的能量从哪来？",
+      check(){ return {ok:S.taskDone[1], msg:S.taskDone[1]?"已完成":"按上述步骤先记录对比起点/终点"}; } },
+    { t:"任务三 · 守恒的条件", desc:"开启<b>摩擦力矩</b>（设置面板中拖动 τ 滑块），推动旋转后间隔几秒记录 2 组数据，观察 L 是否衰减，并回答：此时 L 还守恒吗？为什么？",
+      check(){ return {ok:S.taskDone[2], msg:S.taskDone[2]?"已完成":"开启摩擦并记录衰减前后各 1 组数据"}; } },
+    { t:"综合考核 · 5 题测验", desc:"完成 5 道概念题，AI 将给出掌握度雷达图与个性化评语。",
+      check(){ return {ok:S.taskDone[3], msg:S.taskDone[3]?"已完成":"前往「评估报告」页开始测验"}; } },
+  ],
+  pass(i){
+    if(!S.taskDone[i]){
+      S.taskDone[i]=true;
+      AI.toast("「"+this.defs[i].t.split("·")[1].trim()+"」完成！");
+      AI.proactive("恭喜完成"+this.defs[i].t+"！"+(i<3? "接下来："+this.defs[i+1].t+"，去「实验任务」页查看要求吧。":"全部任务完成，去看看你的评估报告吧！"));
+      if(S.mode==="task" && i<3) S.taskIdx=i+1;
+      updateModeChip();
+      renderTasks();
+    }
+  },
+  onRecord(){
+    if(S.taskIdx===0 || (!S.taskDone[0] && S.mode==="task")) this.defs[0].check();
+  },
+  pairStart(){
+    if(S.r<=0.6){ AI.toast("请先把手臂展开到 r > 0.60 m 再记录起点"); return; }
+    const I=PHY.I(S.m,S.r), w=PHY.W(I,S.L);
+    S.pair={rb:S.r, Ib:I, wb:w, L:S.L, Eb:PHY.E(I,S.L)};
+    AI.toast("对比起点已记录：r="+S.r.toFixed(2)+" m，E="+S.pair.Eb.toFixed(2)+" J。现在把手臂收拢到 r<0.35 m！");
+  },
+  pairEnd(){
+    if(!S.pair){ AI.toast("请先记录对比起点"); return; }
+    if(S.r>=0.35){ AI.toast("请把手臂收拢到 r < 0.35 m 再记录终点"); return; }
+    const I=PHY.I(S.m,S.r), w=PHY.W(I,S.L), E=PHY.E(I,S.L);
+    const dE = (E-S.pair.Eb)/S.pair.Eb*100;
+    recordData("对比终点");
+    S._pairE = {Ea:E, dE};
+    AI.proactive("对比完成：手臂从 r="+S.pair.rb.toFixed(2)+" m 收到 r="+S.r.toFixed(2)+" m，动能增加了 "+dE.toFixed(1)+"%！问题来了——能量从哪来的？请回答下方这道题。");
+    Quiz.showMisconception();
+  },
+};
+
+/* ============================================================
+   模块六：测验题库（误区诊断 + 掌握度评估）
+   ============================================================ */
+const Quiz = {
+  misconception(){
+    this._render([
+      {q:"手臂收拢后动能增大了，这些能量来自哪里？", opts:[
+        "凭空产生的，能量不守恒了","手臂肌肉做功，消耗了人体化学能","来自地球的引力势能","来自转椅的弹性势能"], a:1,
+        exp:"收臂时人要克服离心趋势做功，肌肉消耗化学能转化为转动动能。所以角动量守恒 ≠ 动能守恒！"}],
+      (ok)=>{ if(ok){ Tasks.pass(1); } S.taskIdx = S.taskDone[1]?2:S.taskIdx; }
+    );
+  },
+  frictionQuiz(){
+    this._render([
+      {q:"开启摩擦力矩后 L 逐渐减小，这是因为：", opts:[
+        "角动量守恒定律失效了","摩擦力矩是外力矩，对系统施加了角冲量","空气阻力抵消了质量","测量误差导致的"], a:1,
+        exp:"守恒条件是「合外力矩为零」。摩擦力矩 τ 使 dL/dt=τ≠0，角动量不再守恒——这正是守恒定律的适用条件。"}],
+      (ok)=>{ if(ok){ Tasks.pass(2); } }
+    );
+  },
+  final(){
+    const qs=[
+      {q:"角动量守恒的条件是：", opts:["系统所受合外力为零","系统所受合外力矩为零","系统内部无摩擦","系统匀速转动"], a:1,
+       exp:"对定轴转动，dL/dt = 合外力矩 M。M=0 时 L=Iω 保持恒定，与是否匀速、有无内摩擦无关。"},
+      {q:"花样滑冰运动员收臂旋转加快，是因为：", opts:["质量变小了","转动惯量变小而角动量不变，故 ω 增大","人用力踩了冰面","角动量变大了"], a:1,
+       exp:"I 减小、L 不变 → ω = L/I 增大。质量没有变，只是质量的分布更靠近转轴了。"},
+      {q:"转动惯量 I 的大小取决于：", opts:["只与质量有关","质量与质量相对转轴的分布","只与转速有关","与所受外力有关"], a:1,
+       exp:"I=Σmᵢrᵢ²，既看质量大小，更看质量分布离轴多远。同样质量，离轴越远 I 越大。"},
+      {q:"收臂过程中 L 不变而 I 减小，动能 E=½Iω² 会：", opts:["减小","不变","增大","先减后增"], a:2,
+       exp:"E=L²/2I，I 减小则 E 增大。增多的动能由肌肉做功提供，人体化学能被消耗。"},
+      {q:"若宇航员在太空中抛出一只哑铃（沿切向），他和座椅的转动将：", opts:["加速","减速","保持不变，因为系统角动量守恒","停止"], a:2,
+       exp:"抛出属于系统内部相互作用（哑铃带走一份角动量），人+椅+哑铃整体 L 仍守恒——只是重新分配了。"},
+    ];
+    this._render(qs, (nRight)=>{
+      const pct = nRight/qs.length;
+      S.scores.concept = Math.round(20 + pct*80);
+      S.scores.op = S.taskDone[0]?90:55;
+      S.scores.data = Math.min(95, 40 + S.records.length*12 + (S.taskDone[1]?15:0));
+      S.scores.err = (S.taskDone[1]?80:40) + (S.taskDone[2]?15:0);
+      S.scores.reflect = 40 + pct*50;
+      if(pct>=0.6) Tasks.pass(3);
+      Report.render(nRight, qs.length);
+      AI.proactive("综合考核完成：答对 "+nRight+"/"+qs.length+"。评估报告已生成，去「评估报告」页查看你的掌握度雷达图和 AI 评语！");
+    });
+  },
+  _render(qs, done){
+    let i=0, right=0; const answers=[];
+    const body=$("drawerBody");
+    function paint(){
+      const q=qs[i];
+      body.innerHTML = "<div class='card'><h3>第 "+(i+1)+" / "+qs.length+" 题</h3><p style='color:var(--ink);font-size:16px;font-weight:700'>"+q.q+"</p>"+
+        q.opts.map((o,k)=>"<button class='q-opt' data-k='"+k+"'>"+String.fromCharCode(65+k)+". "+o+"</button>").join("")+
+        "<div class='q-exp' id='qExp'><b>解析：</b>"+q.exp+"</div></div>"+
+        "<button class='btn primary' id='qNext' style='width:100%;display:none'>下一题 →</button>";
+      body.querySelectorAll(".q-opt").forEach(b=>b.addEventListener("click",()=>{
+        const k=+b.dataset.k;
+        body.querySelectorAll(".q-opt").forEach(x=>x.disabled=true);
+        const good = k===q.a;
+        body.querySelector(".q-opt[data-k='"+q.a+"']").classList.add("right");
+        if(!good) b.classList.add("wrong"); else right++;
+        answers.push({q:q.q, ok:good});
+        $("qExp").style.display="block";
+        $("qNext").style.display="block";
+        if(good) AI.toast("答对了！"); else AI.toast("再看看解析");
+      }));
+      $("qNext").addEventListener("click",()=>{
+        i++; if(i<qs.length) paint();
+        else { done(right); showDrawer("综合考核结果", "<div class='card'><h3>得分</h3><p style='font-size:32px;font-weight:800;color:var(--pri)'>"+right+" / "+qs.length+"</p><p>详细分析已写入「评估报告」页。</p></div>"); }
+      });
+    }
+    paint();
+  }
+};
+
+/* ============================================================
+   模块七：评估报告（雷达图 + AI 评语，原创）
+   ============================================================ */
+const Report = {
+  render(nRight, nTotal){
+    const d = S.scores;
+    const avg = Math.round((d.concept+d.op+d.data+d.err+d.reflect)/5);
+    const text = this.comment(nRight, nTotal, avg);
+    const html = `
+      <div class="card"><h3>总评</h3>
+        <p style="font-size:36px;font-weight:800;color:${avg>=80?"var(--ok)":avg>=60?"var(--warn)":"var(--bad)"}">${avg}<span style="font-size:15px;color:var(--sub)"> / 100</span></p>
+        <p>${text}</p></div>
+      <div class="card"><h3>掌握度雷达图</h3><div id="radarBox"><canvas id="radar" width="300" height="280" style="max-width:100%"></canvas></div></div>
+      <div class="card"><h3>答题明细</h3>
+        <table><tr><th>维度</th><th>得分</th></tr>
+        <tr><td>概念理解</td><td>${d.concept}</td></tr>
+        <tr><td>实验操作</td><td>${d.op}</td></tr>
+        <tr><td>数据处理</td><td>${d.data}</td></tr>
+        <tr><td>误差分析</td><td>${d.err}</td></tr>
+        <tr><td>科学反思</td><td>${d.reflect}</td></tr></table></div>
+      <div class="card"><h3>建议</h3><p>${this.advice(nRight, nTotal)}</p></div>`;
+    showDrawer("评估报告", html);
+    this.radar();
+  },
+  comment(nRight, nTotal, avg){
+    if(avg>=85) return "优秀的实验表现！你不仅验证了角动量守恒，还能正确解释收臂加速时的能量来源——这是很多同学都会困惑的地方。你对「守恒条件」的理解已经达到了课程要求之上。";
+    if(avg>=70) return "整体表现良好。你已经掌握了 L=Iω 的守恒规律，"+(nRight>=4?"对概念题的把握很扎实。":"部分概念还需要再巩固，建议回看任务二、三中的解析。");
+    if(avg>=50) return "完成了基础实验流程，但对「角动量守恒 ≠ 动能守恒」和「守恒需要合外力矩为零」这两个关键点还不够清晰。建议重新完成实验任务二、三，并多和 AI 助教讨论。";
+    return "建议从头开始：先在自由探索模式反复观察三个读数的变化，再按任务引导逐步探究，遇到困惑随时问 AI 助教。物理直觉需要动手建立。";
+  },
+  advice(nRight, nTotal){
+    const tips=[];
+    if(!S.taskDone[0]) tips.push("补做任务一，亲手验证 L=Iω 恒定；");
+    if(!S.taskDone[1]) tips.push("完成「动能之谜」对比实验，理解肌肉做功与能量转化；");
+    if(!S.taskDone[2]) tips.push("开启摩擦观察角动量衰减，明确守恒的适用条件；");
+    if(nRight<5) tips.push("把答错的题目解析读一遍，再向 AI 助教追问「为什么」。");
+    return tips.length? tips.join(" ") : "全部任务满分达成！可以挑战：把哑铃质量调到 5 kg，比较收臂前后动能增幅与质量的关系，并把结论讲给同学听（教是最好的学）。";
+  },
+  radar(){
+    const c=document.getElementById("radar"); if(!c) return;
+    const g=c.getContext("2d"), W=300,H=280,cx0=W/2,cy0=H/2+8,R=95;
+    const dims=[["概念理解",S.scores.concept],["实验操作",S.scores.op],["数据处理",S.scores.data],["误差分析",S.scores.err],["科学反思",S.scores.reflect]];
+    const ang=i=>-Math.PI/2 + i*2*Math.PI/5;
+    g.clearRect(0,0,W,H);
+    for(let ring=1;ring<=4;ring++){
+      g.beginPath();
+      for(let i=0;i<5;i++){const r=R*ring/4, x=cx0+Math.cos(ang(i))*r, y=cy0+Math.sin(ang(i))*r; i?g.lineTo(x,y):g.moveTo(x,y);}
+      g.closePath(); g.strokeStyle="#e0e0e0"; g.stroke();
+    }
+    for(let i=0;i<5;i++){g.beginPath();g.moveTo(cx0,cy0);g.lineTo(cx0+Math.cos(ang(i))*R, cy0+Math.sin(ang(i))*R);g.strokeStyle="#e0e0e0";g.stroke();}
+    g.beginPath();
+    dims.forEach((d,i)=>{const r=R*d[1]/100, x=cx0+Math.cos(ang(i))*r, y=cy0+Math.sin(ang(i))*r; i?g.lineTo(x,y):g.moveTo(x,y);});
+    g.closePath(); g.fillStyle="rgba(17,24,39,.12)"; g.fill(); g.strokeStyle="#212121"; g.lineWidth=2; g.stroke();
+    dims.forEach((d,i)=>{
+      g.fillStyle="#3a3a3a"; g.font="11px sans-serif"; g.textAlign="center";
+      const x=cx0+Math.cos(ang(i))*(R+22), y=cy0+Math.sin(ang(i))*(R+18);
+      g.fillText(d[0]+" "+d[1], x, y);
+    });
+  }
+};
+
+/* ============================================================
+   模块八：本地 AI 助教引擎（完全离线 · 原创核心）
+   设计：知识库 + 意图识别 + 实验上下文感知 + 苏格拉底式引导
+   —— 它读取实时实验状态，能主动诊断误区、纠错、评估
+   ============================================================ */
+const AI = {
+  ctx(){
+    const I=PHY.I(S.m,S.r), w=PHY.W(I,S.L), E=PHY.E(I,S.L);
+    return {I:I.toFixed(2), w:w.toFixed(2), L:S.L.toFixed(2), E:E.toFixed(2), r:S.r.toFixed(2), m:S.m.toFixed(1),
+      fric:S.friction>0? "已开启("+S.friction.toFixed(2)+" N·m)":"关闭(理想)", running:S.running&&!S.paused};
+  },
+  stateLine(){ const c=this.ctx(); return `【实时状态】I=${c.I} kg·m²，ω=${c.w} rad/s，L=${c.L} kg·m²/s，E=${c.E} J，r=${c.r} m，m=${c.m} kg，摩擦${c.fric}，转动${c.running?"中":"停止"}`; },
+
+  /* ---- 知识库：模式匹配 + 上下文应答 ---- */
+  kb: [
+    { p:["守恒","条件"], a:c=>"好问题！角动量守恒的条件是：**系统所受合外力矩为零**。\n\n在我们的转椅实验里，轴的支撑力过转轴（力矩为零），重力和支持力也过轴，所以理想情况下合外力矩 ≈ 0，L=Iω 保持不变。\n\n但一旦打开摩擦开关，摩擦力矩 τ ≠ 0，L 就会按 dL/dt = -τ 衰减。你可以现在去任务三亲手验证这一点。",
+      f:["摩擦打开后 L 会怎么变？","为什么支撑力不算外力矩？"] },
+    { p:["为什么","变快"], w:2, a:c=>"想一想：你收臂时改变了什么？\n\n① 质量没变，但哑铃离转轴近了 → 转动惯量 I = I身+2mr² 变小；\n② 没有外力矩 → 角动量 L 必须不变；\n③ 于是 ω = L/I 只能变大——这就是你看到的「收臂加速」。\n\n花样滑冰运动员收臂瞬间转速飙升，和这是同一件事。现在你当前的 I="+c.I+" kg·m²，试试拖动手臂滑块，盯住 ω 的变化。",
+      f:["那动能为什么也变了？","什么是转动惯量？"] },
+    { p:["变慢","减速"], a:c=>"如果你发现收起手臂后 ω 反而变慢了，通常是这两种情况之一：\n\n① 按了「再推一把」或开了摩擦——那 L 本身在变，不是守恒场景；\n② 手臂**展开**（r 增大）——I 变大，ω=L/I 自然变小，这不是异常，恰恰是守恒的表现！\n\n你当前 r="+c.r+" m，摩擦"+c.fric+"。检查一下是哪种情况？",
+      f:["怎么才算守恒场景？"] },
+    { p:["动能","能量","做功"], w:2, a:c=>"这是本实验最容易迷惑的地方！\n\n角动量守恒时，动能 E = L²/2I **并不守恒**：收臂 → I 减小 → E 反而增大。\n\n多出来的能量不是凭空来的——你收手臂时要克服\"离心\"的抵抗，**手臂肌肉做了功**，把人体的化学能转化成了转动动能。\n\n一句话总结：**L 守恒 ≠ E 守恒**。去任务二做对比测量，亲眼看看 E 增加多少。",
+      f:["去哪做任务二？","那匀速转动时能量守恒吗？"] },
+    { p:["转动惯量","惯量"], a:c=>"转动惯量 I 是「转动的惯性」的度量，类比直线运动的质量 m。\n\nI = Σmᵢrᵢ²：不仅看质量多大，更看质量**分布离转轴多远**。\n\n本实验模型：I = I身(2.5) + 2·m·r²，两个哑铃对称分布。你当前：m="+c.m+" kg，r="+c.r+" m → I="+c.I+" kg·m²。\n\n试试只改 r 不改 m，看 I 变化多剧烈——离轴越远，贡献是 r² 增长的！",
+      f:["为什么是 r² 而不是 r？"] },
+    { p:["角动量","定义"], a:c=>"角动量 L = Iω（定轴转动），类比动量 p=mv，单位 kg·m²/s。\n\n它描述转动的\"运动量\"：I 越大、转越快，L 越大。只要合外力矩为零，L 就纹丝不动——哪怕内部怎么折腾（收臂、举哑铃）都改变不了它。\n\n你当前 L="+c.L+" kg·m²/s。整个实验的核心任务就是亲眼验证这句话！",
+      f:["角动量守恒条件是什么？"] },
+    { p:["摩擦","衰减","停"], a:c=>"摩擦力矩是典型的**外力矩**（来自轴承和空气，不属于\"人+椅+哑铃\"系统的内力）。\n\n有摩擦时：dL/dt = -τ，L 随时间线性衰减 → ω 越来越慢 → 最终停止。此时 L 不守恒，因为守恒条件被破坏了。\n\n去任务三：开启摩擦，间隔几秒记录 2 组数据，你会看到 L 匀速下降的直线规律。",
+      f:["打开摩擦去哪设置？","为什么摩擦算外力矩？"] },
+    { p:["花样滑冰","运动员","滑冰","生活","应用","例子"], a:c=>"生活中的角动量守恒无处不在：\n\n· **花样滑冰**：收臂加速旋转（就是本实验！）\n· **跳水/体操**：团身减小 I 快速翻转，展身增大 I 缓冲入水\n· **猫下落翻身**：靠躯干弯弓改变各部分 I 实现空中转体\n· **中子星**：恒星坍缩半径骤减，I 缩小上万倍，转速达每秒几百转\n· **卫星姿态调整**：内部飞轮反转，星体正转，总 L 不变\n\n你当前的实验参数 r="+c.r+" m，I="+c.I+" kg·m²——运动员的\"收臂\"就是从 r=0.9 收到 r=0.15 的过程。",
+      f:["中子星为什么转那么快？"] },
+    { p:["再推一把","推一把","推动"], a:c=>"「再推一把」相当于人用脚蹬地——这是**地面给系统的外力矩**，所以此时 L 会增大，不再守恒。\n\n做守恒验证实验（任务一）时，推动一次之后就不要再推了，只改变手臂姿态，看 L 是否纹丝不动。",
+      f:["开始任务一"] },
+    { p:["数据","记录","怎么记"], a:c=>"记录方法：推动旋转后，**改变手臂伸展 r 到一个新位置**，等读数稳定后点「记录数据」。重复 3 次以上，得到不同 I 对应的 ω。\n\n然后去「数据记录」页点「AI 检验数据」，我会自动计算各组 L=Iω 是否一致（偏差≤5% 为合格）。注意：记录期间不要按「再推一把」、不要开摩擦。",
+      f:["为什么我的 L 总对不上？"] },
+    { p:["对不上","偏差","不一致","不对"], a:c=>"L 对不上通常是这几个原因：\n\n① **开了摩擦**——L 在衰减，记录间隔越久差得越多；\n② **按了「再推一把」**——外力矩改变了 L；\n③ **边转边改质量 m**——改 m 相当于把手臂外延质量换掉，严格说也有细微外力矩效应，任务一建议只改 r；\n④ 读数没稳定就记录。\n\n你当前摩擦"+c.fric+"。排除这几条，L 应该严格一致！",
+      f:["开始任务三"] },
+    { p:["任务一","任务 1","验证"], a:c=>"任务一攻略：\n\n① 确认摩擦关闭（默认就是关的）；\n② r=0.70 m 时点「推动旋转」；\n③ 点「记录数据」→ 第 1 组；\n④ 把 r 拖到 0.4 左右 → 记录第 2 组；\n⑤ r 拖到 0.85 → 第 3 组；再随便换一个位置 → 第 4 组；\n⑥ 去「数据记录」页点「AI 检验数据」。\n\n判定标准：4 组数据的 L 偏差 ≤ 5% 即通过！",
+      f:["任务二怎么做？"] },
+    { p:["任务二","动能之谜","任务 2"], a:c=>"任务二攻略：\n\n① 手臂展开到 r>0.60 m，点「记录对比起点」（在实验任务页）；\n② 把手臂收拢到 r<0.35 m；\n③ 点「记录对比终点」；\n④ 我会算出动能增幅，并弹出一道思考题——想清楚能量从哪来再作答！",
+      f:["动能为什么增加？"] },
+    { p:["任务三","守恒的条件","任务 3","摩擦开"], a:c=>"任务三攻略：\n\n① 在实验台把「摩擦力矩 τ」滑块拖出一个值（滑动「手臂伸展」下方的 τ 滑块，先在设置里开启显示）；\n② 推动旋转，记录 1 组；\n③ 等它转 5~10 秒，再记录 1 组；\n④ 回答「L 为什么衰减」的选择题。\n\n这一任务的意义：理解守恒定律的**适用条件**——合外力矩为零。",
+      f:["为什么摩擦算外力矩？"] },
+    { p:["r²","平方","为什么是r的平方"], a:c=>"因为 I=Σmᵢrᵢ² 中每个质元的贡献是 m·r²，来自角动量的定义 L=Σmᵢvᵢrᵢ，而 v=ωr，所以 L=Σmᵢrᵢ²·ω。\n\n直观理解：离轴 2 倍远的质点，线速度也是 2 倍（v=ωr），而力臂也是 2 倍，两个 2 相乘 → 贡献 4 倍。这就是为什么哑铃位置对 I 影响巨大。",
+      f:[] },
+    { p:["报告","评估","成绩","得分"], a:c=>"评估报告在底部导航的「评估报告」页。完成综合考核（5 道题）后会自动生成：总评分数 + 掌握度雷达图（概念理解/实验操作/数据处理/误差分析/科学反思五个维度）+ 个性化建议。\n\n你现在完成了 "+S.taskDone.filter(Boolean).length+"/4 个任务。先把任务做完，考核才更有把握！",
+      f:["去考核"] },
+    { p:["你好","hi","hello","你是谁"], a:c=>"你好！我是本实验的 AI 助教。",
+      f:["为什么收臂会变快？","任务一怎么做？"]
+    },
+    { p:["谢谢"," thanks","感谢"], a:c=>"不客气！物理的世界很美——一个 L=Iω，从花滑运动员到中子星都遵循同一个规律。继续探索吧，有问题随时叫我。", f:[] },
+  ],
+
+  /* ---- 意图识别：对每条知识打分，取最高分 ---- */
+  answer(q){
+    const c = this.ctx();
+    const ql = q.toLowerCase();
+    let best=null, bestScore=0;
+    for(const item of this.kb){
+      if(!item.a) continue;
+      let score=0, hit=0;
+      for(const p of item.p){
+        if(ql.includes(p.toLowerCase())){ hit++; score += p.length; }
+      }
+      if(hit===item.p.length && item.p.length>1) score*=2;   // 全部关键词命中
+      if(item.w) score*=item.w;
+      if(score>bestScore){ bestScore=score; best=item; }
+    }
+    if(best && bestScore>=2) return {text: best.a(c), fu: best.f||[]};
+
+    // 兜底：结合上下文给探索性引导
+    const fallback = [
+      "这个问题很有意思！不过我想先确认：你是在问「"+q+"」对实验现象的解释，还是操作方法？\n\n如果是现象类问题，可以从三个读数入手分析：你当前 I="+c.I+" kg·m²、ω="+c.w+" rad/s、L="+c.L+" kg·m²/s。哪个量在变、哪个没变，往往就是答案的线索。",
+      "我暂时没完全理解这个问题。试试换个问法？比如：\n· 「为什么收臂会变快？」\n· 「动能为什么会增加？」\n· 「角动量守恒的条件是什么？」\n· 「摩擦打开后 L 怎么变？」",
+    ];
+    return {text: fallback[Math.floor(Math.random()*fallback.length)], fu:["为什么收臂会变快？","角动量守恒的条件","任务一怎么做？"]};
+  },
+
+  /* ---- Ollama 本地大模型（加分项：完全离线 LLM） ---- */
+  async askOllama(q){
+    const ctrl = new AbortController();
+    const timer = setTimeout(()=>ctrl.abort(), 9000);
+    try{
+      const sys = "你是大学物理虚拟仿真实验《角动量转台——角动量守恒》的 AI 助教。请用简洁的中文回答，采用苏格拉底式引导（先提示思路，学生追问再给完整答案），紧扣角动量 L=Iω、转动惯量 I=I身+2mr²、动能 E=L²/2I、守恒条件（合外力矩为零）这些概念。回答控制在200字以内。";
+      const res = await fetch(S.ollamaUrl.replace(/\/$/,"")+"/api/chat",{
+        method:"POST", signal:ctrl.signal,
+        headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({model:S.ollamaModel, stream:false, options:{num_predict:400},
+          messages:[{role:"system",content:sys+"\n"+this.stateLine()}, ...S.aiMemory.slice(-6), {role:"user",content:q}]})
+      });
+      clearTimeout(timer);
+      const data = await res.json();
+      return data.message?.content || null;
+    }catch(e){ clearTimeout(timer); return null; }
+  },
+
+  async send(q){
+    if(!q.trim()) return;
+    this.appendMsg("me", q);
+    $("chatInput").value="";
+    const thinking = this.appendMsg("ai", "…");
+    let text=null, fu=[];
+    if(S.engine==="ollama" && S.ollamaUrl && S.ollamaModel){
+      text = await this.askOllama(q);
+      if(!text) thinking.querySelector("span").innerHTML = "本地大模型连接失败，已切换回离线智能引擎。";
+    }
+    if(!text){ const r=this.answer(q); text=r.text; fu=r.fu; }
+    S.aiMemory.push({role:"user",content:q},{role:"assistant",content:text});
+    setTimeout(()=>{
+      thinking.remove();
+      this.appendMsg("ai", text, fu);
+      if(S.ttsOn) this.speak(text);
+      S.askedOnce=true;
+    }, 350 + Math.random()*350);   // 轻量"思考"延迟，模拟对话节奏
+  },
+
+  appendMsg(role, text, fu){
+    const log=$("chatLog");
+    const div=document.createElement("div");
+    div.className="msg "+role;
+    div.innerHTML="<span>"+text.replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/\n/g,"<br>")+"</span>";
+    if(fu && fu.length){
+      const f=document.createElement("div"); f.className="fu";
+      fu.forEach(t=>{const s=document.createElement("span"); s.textContent=t;
+        s.addEventListener("click",()=>this.send(t)); f.appendChild(s);});
+      div.appendChild(f);
+    }
+    log.appendChild(div);
+    document.getElementById("drawerBody").scrollTop = 1e6;
+    return div;
+  },
+
+  proactive(text){
+    const p=$("proactive");
+    $("proactiveText").textContent=text;
+    p.style.display="block";
+    clearTimeout(this._pt);
+    this._pt=setTimeout(()=>{p.style.display="none";}, 9000);
+    p.onclick=()=>{p.style.display="none"; openTab("chat"); this.appendMsg("ai",text); if(S.ttsOn)this.speak(text);};
+  },
+  toast(msg){
+    const t=$("toast"); t.textContent=msg; t.style.display="block";
+    clearTimeout(this._tt); this._tt=setTimeout(()=>t.style.display="none", 2200);
+  },
+  speak(text){
+    try{
+      speechSynthesis.cancel();
+      const u=new SpeechSynthesisUtterance(text.replace(/\*\*/g,"").slice(0,180));
+      u.lang="zh-CN"; u.rate=1.05;
+      speechSynthesis.speak(u);
+    }catch(e){}
+  },
+};
+
+/* 修复欢迎语的 I 读取（避免初始化顺序问题） */
+AI.kb.find(k=>k.p.includes("你是谁")).a = c=>"你好！我是本实验的 AI 助教。\n\n我完全运行在你的浏览器里——**离线可用、零延迟**。我能实时看到你的实验数据（当前 I="+c.I+" kg·m²、ω="+c.w+" rad/s）。\n\n我能做什么：\n· 解答角动量的概念问题（苏格拉底式，先提示后揭晓）\n· 诊断你的数据问题（比如 L 对不上）\n· 主动发现你的操作误区\n· 给出评估报告和学习建议\n\n试试问我：「为什么收臂会变快？」";
+AI.kb.find(k=>k.p.includes("你是谁")).f = ["为什么收臂会变快？","任务一怎么做？","评估报告在哪看？"];
+
+/* ============================================================
+   模块九：UI 面板渲染
+   ============================================================ */
+function showDrawer(title, html){
+  $("drawerTitle").textContent=title;
+  $("drawerBody").innerHTML=html;
+  $("drawer").classList.add("open");
+  $("chatDock").style.display="none";
+}
+function closeDrawer(){ $("drawer").classList.remove("open"); $("chatDock").style.display="none"; }
+$("drawerMask").addEventListener("click", closeDrawer);
+$("drawerClose").addEventListener("click", closeDrawer);
+
+/* ---------- 模式标签同步 ---------- */
+function updateModeChip(){
+  if(S.mode==="free"){ $("modeChip").textContent="模式：自由探索"; return; }
+  const idx = S.taskDone.findIndex(x=>!x);
+  const names=["任务一","任务二","任务三","综合考核"];
+  $("modeChip").textContent = "模式：" + (idx>=0? names[idx] : "全部完成");
+}
+
+function renderTasks(){
+  const defs=Tasks.defs;
+  const curIdx = S.taskDone.findIndex(x=>!x);   // 第一个未完成的任务 = 当前进行中
+  let html="";
+  if(S.mode==="free"){
+    html+=`<div class="card"><h3>任务模式未开始</h3><p>当前处于<b>自由探索</b>模式，可以随意调参数玩。点击下方按钮进入引导任务模式：右上角状态标签会显示当前任务，做完一个自动切下一个，也可随时退回自由探索。</p>
+      <div class="btn-row"><button class="btn primary" id="tkStart">开始任务</button></div></div>`;
+  }else{
+    const names=["任务一","任务二","任务三","综合考核"];
+    const cur = curIdx>=0? names[curIdx] : "全部完成";
+    html+=`<div class="card" style="padding:11px 14px"><p style="margin:0">当前任务：<b>${cur}</b>
+      <button class="btn small ghost" id="tkExit" style="margin-left:10px">返回自由探索</button></p></div>`;
+  }
+  defs.forEach((d,i)=>{
+    const done=S.taskDone[i];
+    const tagCls = done?"done":(S.mode==="task" && i===curIdx?"doing":"lock");
+    const tagTxt = done?"已完成":(S.mode==="task" && i===curIdx?"进行中":"未开始");
+    html+=`<div class="card"><h3><span class="badge ${done?"ok":"no"}">${done?"✓":i+1}</span>${d.t}
+      <span class="tag ${tagCls}" style="margin-left:auto">${tagTxt}</span></h3>
+      <p>${d.desc}</p>`;
+    if(i===1 && !done) html+=`<div class="btn-row"><button class="btn small ghost" id="tkPairA">记录对比起点</button><button class="btn small ghost" id="tkPairB">记录对比终点</button><button class="btn small ghost" id="tkPairQ">回答思考题</button></div>`;
+    if(i===2 && !done) html+=`<div class="btn-row"><button class="btn small ghost" id="tkFric">打开摩擦滑块</button><button class="btn small ghost" id="tkFricQ">回答思考题</button></div>`;
+    if(i===3 && !done) html+=`<div class="btn-row"><button class="btn small primary" id="tkFinal">开始综合考核</button></div>`;
+    if(i===0 && !done) html+=`<div class="btn-row"><button class="btn small ghost" id="tkCheck">AI 检验数据</button></div>`;
+    html+="</div>";
+  });
+  showDrawer("实验任务", html);
+  const bind=(id,fn)=>{const b=$(id); if(b) b.addEventListener("click",fn);};
+  bind("tkStart",()=>{S.mode="task"; updateModeChip(); renderTasks(); AI.proactive("已进入任务模式，从「任务一 · 验证角动量守恒」开始：推动旋转后，在不同手臂伸展度下点「记录数据」，共记 4 组，然后点「AI 检验数据」。");});
+  bind("tkExit",()=>{S.mode="free"; updateModeChip(); renderTasks(); AI.toast("已返回自由探索模式，任务进度会保留");});
+  bind("tkCheck",()=>{const r=Tasks.defs[0].check(); AI.toast(r.msg); if(r.ok) renderTasks(); else AI.proactive(r.msg);});
+  bind("tkPairA",()=>{Tasks.pairStart();});
+  bind("tkPairB",()=>{Tasks.pairEnd(); if(!S.taskDone[1]) renderTasks();});
+  bind("tkPairQ",()=>{Quiz.misconception();});
+  bind("tkFric",()=>{closeDrawer(); $("rowFric").style.display="flex"; AI.toast("摩擦力矩滑块已开启，拖动 τ 设定大小，然后推动旋转");});
+  bind("tkFricQ",()=>Quiz.frictionQuiz());
+  bind("tkFinal",()=>Quiz.final());
+}
+
+function renderData(){
+  let html;
+  if(S.records.length===0){
+    html="<div class='card'><p>暂无数据。到「实验台」推动旋转后点「记录数据」，或按「实验任务」的引导操作。</p></div>";
+  }else{
+    html="<div class='card'><h3>数据表（"+S.records.length+" 组）</h3><table><tr><th>#</th><th>r(m)</th><th>I</th><th>ω</th><th>L</th><th>E(J)</th><th>备注</th></tr>"+
+      S.records.map((x,i)=>`<tr><td>${i+1}</td><td>${x.r.toFixed(2)}</td><td>${x.I.toFixed(2)}</td><td>${x.w.toFixed(2)}</td><td><b>${x.L.toFixed(2)}</b></td><td>${x.E.toFixed(2)}</td><td>${x.note||"-"}</td></tr>`).join("")+
+      "</table></div>";
+    const rs=S.records.filter(x=>!x.note && x.L>0.3);
+    if(rs.length>=2){
+      const mean=rs.reduce((s,x)=>s+x.L,0)/rs.length;
+      const dev=Math.max(...rs.map(x=>Math.abs(x.L-mean)/mean));
+      html+=`<div class="card"><h3>AI 数据检验</h3><p>AI 对 ${rs.length} 组无备注数据计算 L=Iω 的一致性：</p>
+        <p style="font-size:17px;font-weight:800;color:${dev<=0.05?"var(--ok)":"var(--warn)"}">最大偏差 ${(dev*100).toFixed(1)}% ${dev<=0.05?"通过":"未达 ≤5% 标准"}</p>
+        <p>${dev<=0.05?"各组角动量高度一致，无外力矩条件下 L=Iω 守恒得到验证——这就是任务一的判定标准！":"偏差偏大。回忆一下：记录期间是否开了摩擦、按了「再推一把」？或改变的是质量 m 而非 r？"}</p></div>`;
+    }
+    html+="<div class='btn-row'><button class='btn ghost' id='btnClearData'>清空数据</button></div>";
+  }
+  showDrawer("数据记录", html);
+  const bc=$("btnClearData"); if(bc) bc.addEventListener("click",()=>{S.records=[]; renderData(); AI.toast("已清空");});
+}
+
+function renderChat(){
+  $("drawerTitle").textContent="AI 助教（"+(S.engine==="ollama"? "本地大模型 "+S.ollamaModel : "离线智能引擎")+"）";
+  const body=$("drawerBody");
+  if(!body.querySelector("#chatLog")){
+    body.innerHTML="<div id='chatLog'></div>";
+    if(S.records.length===0 && !S._welcomed){
+      S._welcomed=true;
+      AI.appendMsg("ai","你好，我是你的实验 AI 助教。我运行在浏览器本地，完全离线可用。\n\n我先说个观察：花样滑冰运动员收臂的那一瞬间，转速会猛增——这背后藏着一个整个宇宙都遵守的规律。这个实验就让你亲手\"当一次运动员\"。\n\n开始前可以问我：「为什么收臂会变快？」",
+        ["为什么收臂会变快？","实验怎么开始？","角动量是什么？"]);
+      if(S.ttsOn) AI.speak("你好，我是你的实验AI助教");
+    }
+  }
+  $("drawer").classList.add("open");
+  $("chatDock").style.display="block";
+  $("drawerBody").scrollTop=1e6;
+}
+
+/* ---------- 导航 ---------- */
+let curTab="lab";
+function openTab(t){
+  curTab=t;
+  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on", b.dataset.tab===t));
+  if(t==="lab"){ closeDrawer(); }
+  else if(t==="tasks") renderTasks();
+  else if(t==="data") renderData();
+  else if(t==="chat") renderChat();
+  else if(t==="report"){
+    showDrawer("评估报告", "<div class='card'><h3>尚未生成</h3><p>完成 4 个实验任务后，在「实验任务」页开始综合考核，AI 将自动生成评估报告。</p><p>当前进度：<b>"+S.taskDone.filter(Boolean).length+" / 4</b> 个任务完成，已记录 <b>"+S.records.length+"</b> 组数据。</p></div><div class='btn-row'><button class='btn primary' id='goFinal'>立即考核</button></div>");
+    const g=$("goFinal"); if(g) g.addEventListener("click",()=>Quiz.final());
+  }
+}
+document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>openTab(b.dataset.tab)));
+
+/* ---------- 聊天输入 / 语音 ---------- */
+$("btnSend").addEventListener("click",()=>AI.send($("chatInput").value));
+$("chatInput").addEventListener("keydown",e=>{if(e.key==="Enter")AI.send($("chatInput").value);});
+$("btnTTS").addEventListener("click",()=>{
+  S.ttsOn=!S.ttsOn;
+  $("btnTTS").textContent=S.ttsOn?"停止":"播报";
+  AI.toast(S.ttsOn?"语音播报已开启":"语音播报已关闭");
+  if(!S.ttsOn) try{speechSynthesis.cancel();}catch(e){}
+});
+$("btnMic").addEventListener("click",()=>{
+  const SR = window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){ AI.toast("当前浏览器不支持语音识别，建议用 Chrome/Edge，或直接打字提问"); return; }
+  try{
+    const rec=new SR(); rec.lang="zh-CN"; rec.interimResults=false;
+    $("btnMic").classList.add("rec");
+    rec.onresult=e=>{ const t=e.results[0][0].transcript; $("chatInput").value=t; AI.send(t); };
+    rec.onend=()=>$("btnMic").classList.remove("rec");
+    rec.onerror=()=>$("btnMic").classList.remove("rec");
+    rec.start();
+    AI.toast("正在聆听…请说出你的问题");
+  }catch(e){ AI.toast("语音识别启动失败"); }
+});
+
+/* ---------- 快捷提问 ---------- */
+const CHIPQS=["为什么收臂会变快？","动能为什么增加？","角动量守恒的条件","什么是转动惯量？","摩擦打开会怎样？","生活中的应用","任务一怎么做？"];
+CHIPQS.forEach(q=>{
+  const s=document.createElement("span"); s.textContent=q;
+  s.addEventListener("click",()=>AI.send(q));
+  $("chips").appendChild(s);
+});
+
+/* ---------- 设置 ---------- */
+$("btnSettings").addEventListener("click",()=>$("mdSettings").classList.add("open"));
+$("btnHelp").addEventListener("click",()=>$("mdHelp").classList.add("open"));
+document.querySelectorAll("[data-close]").forEach(el=>el.addEventListener("click",()=>{
+  el.closest(".modal").classList.remove("open");
+}));
+$("engLocal").addEventListener("click",()=>{S.engine="local"; paintEng(); AI.toast("已切换：离线智能引擎（默认）");});
+$("engOllama").addEventListener("click",()=>{
+  S.engine="ollama"; $("ollamaBox").style.display="block"; paintEng();
+  $("ollamaUrl").value=S.ollamaUrl||"http://localhost:11434";
+});
+function paintEng(){
+  $("engLocal").style.border = S.engine==="local"? "2px solid var(--pri)":"2px solid var(--line)";
+  $("engOllama").style.border = S.engine==="ollama"? "2px solid var(--pri)":"2px solid var(--line)";
+  $("engOllama").style.background = S.engine==="ollama"? "var(--ai-bg)":"";
+}
+paintEng();
+
+$("btnTestOllama").addEventListener("click", async ()=>{
+  const url=$("ollamaUrl").value.trim().replace(/\/$/,"");
+  const st=$("ollamaStatus");
+  st.textContent="正在连接…"; st.style.color="var(--sub)";
+  try{
+    const ctrl=new AbortController(); setTimeout(()=>ctrl.abort(),5000);
+    const r=await fetch(url+"/api/tags",{signal:ctrl.signal});
+    const d=await r.json();
+    S.ollamaUrl=url;
+    const sel=$("ollamaModel"); sel.innerHTML="";
+    (d.models||[]).forEach(m=>{const o=document.createElement("option");o.value=m.name;o.textContent=m.name;sel.appendChild(o);});
+    S.ollamaModel=(d.models&&d.models[0])?d.models[0].name:"";
+    st.textContent="连接成功！检测到 "+(d.models||[]).length+" 个本地模型，已选定 "+S.ollamaModel+"。现在 AI 回复将由本地大模型生成——完全离线！";
+    st.style.color="var(--ok)";
+  }catch(e){
+    st.textContent="连接失败。请确认：①电脑已运行 ollama serve ②手机与电脑同一网络 ③地址正确（含端口）。连接失败不影响默认离线引擎。";
+    st.style.color="var(--bad)";
+  }
+});
+
+/* ============================================================
+   启动
+   ============================================================ */
+fitCanvas(); requestAnimationFrame(draw); requestAnimationFrame(loop);
+/* 移动端：点「物理解读」卡片收起/展开，避免遮挡转台 */
+(function(){
+  const ins = document.getElementById("insight");
+  const txt = document.getElementById("insightText");
+  let collapsed = false;
+  ins.style.cursor = "pointer";
+  ins.addEventListener("click", () => {
+    collapsed = !collapsed;
+    txt.style.display = collapsed ? "none" : "";
+  });
+})();
+setTimeout(()=>{
+  if(!S._welcomed) AI.proactive("欢迎使用角动量转台！点底部「实验任务」开始探究之旅，或先在实验台随意摆弄。有疑问就找「AI 助教」聊天。");
+}, 1800);
+</script>
+</body>
+</html>
